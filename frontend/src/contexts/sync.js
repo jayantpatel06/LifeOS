@@ -12,14 +12,11 @@ export function store(key, value) {
   storage.setItem(key, JSON.stringify(value));
   window.dispatchEvent(new Event("lifeos-edit"));
 }
-export const types = [
-  "notes",
-  "tasks",
-  "sessions",
-  "planner",
-  "tools",
-  "files",
-];
+export const types = ["notes", "tasks", "sessions", "planner", "stickies"];
+function syncKinds(id) {
+  const kinds = selection(id);
+  return kinds.includes("tasks") ? [...kinds, "lists"] : kinds;
+}
 export function selection(id) {
   const stored = storage.getItem(preference(id) + ".kinds");
   return stored === null
@@ -36,7 +33,7 @@ const fields = {
     "has_cover",
     "parent_id",
   ],
-  tasks: ["title", "day", "done", "star"],
+  tasks: ["title", "day", "done", "star", "listId"],
   sessions: ["day", "minutes"],
 };
 const defaults = {
@@ -125,27 +122,10 @@ export async function unlock(api, id, secret) {
   await rememberKey(id, key);
 }
 
-const partSize = 3000000;
 async function upload(api, path, change, options) {
-  const box = change.box;
-  if (!box || box.length <= partSize) return api.put(path, change, options);
-  if (box.length > 9000000) throw new Error("Record too large");
-  const transferId = crypto.randomUUID();
-  for (let offset = 0; offset < box.length; offset += partSize) {
-    const more = offset + partSize < box.length;
-    const response = await api.put(
-      path,
-      {
-        ...change,
-        upload: transferId,
-        index: offset / partSize,
-        more,
-        box: box.slice(offset, offset + partSize),
-      },
-      options,
-    );
-    if (!more) return response;
-  }
+  if (change.box && change.box.length > 4000000)
+    throw new Error("Record too large");
+  return api.put(path, change, options);
 }
 
 async function download(api, path, row, options) {
@@ -180,15 +160,15 @@ export async function reconcile(api, id, signal, valid) {
   const day = JSON.parse(raw[1]);
   const rows = {
     planner: day.planner || [],
-    tools: day.tools || [],
-    files: day.files || [],
+    lists: day.lists || [],
+    stickies: day.stickies || [],
     notes: JSON.parse(raw[0]),
     tasks: day.tasks,
     sessions: day.sessions,
   };
   const versions = JSON.parse(raw[2] || "{}");
   const options = { signal, timeout: 15000 };
-  const kinds = selection(id);
+  const kinds = syncKinds(id);
   const { data } = await api.get("/sync", {
     ...options,
     params: { kinds: kinds.join(","), compact: 1 },
@@ -201,7 +181,7 @@ export async function reconcile(api, id, signal, valid) {
       !signal.aborted &&
       valid() &&
       storage.getItem(root) === "on" &&
-      selection(id).join(",") === kinds.join(",") &&
+      syncKinds(id).join(",") === kinds.join(",") &&
       data.owner === id
     );
   }
@@ -284,7 +264,7 @@ export async function reconcile(api, id, signal, valid) {
 
       if (op === "copy") {
         const copy = { ...item, id: crypto.randomUUID() };
-        if (kind !== "sessions")
+        if (kind !== "sessions" && kind !== "stickies")
           copy.title = (item.title || "Untitled") + " (offline copy)";
         local.set(copy.id, copy);
         copies++;
@@ -315,7 +295,7 @@ export async function reconcile(api, id, signal, valid) {
           next[key] = {
             hash: a,
             version: saved.version,
-            previous: kind === "files" ? undefined : value(kind, item),
+            previous: value(kind, item),
           };
         // Checkpoint uploads so edits typed during a slow response stay pending.
         if (storage.getItem(metaKey) !== raw[2]) return false;
@@ -332,8 +312,7 @@ export async function reconcile(api, id, signal, valid) {
             : {
                 hash: b,
                 version: cloud.version,
-                previous:
-                  kind === "files" ? undefined : value(kind, cloud.value),
+                previous: value(kind, cloud.value),
               };
         if (op !== "same") {
           if (!cloud) local.delete(key);
@@ -364,7 +343,11 @@ export async function reconcile(api, id, signal, valid) {
     JSON.stringify(result.notes),
     JSON.stringify({
       ...day,
-      ...Object.fromEntries(types.slice(1).map((k) => [k, result[k]])),
+      ...Object.fromEntries(
+        Object.keys(rows)
+          .filter((k) => k !== "notes")
+          .map((k) => [k, result[k]]),
+      ),
     }),
     JSON.stringify(versions),
   ];

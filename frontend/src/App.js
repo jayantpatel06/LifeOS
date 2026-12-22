@@ -12,6 +12,12 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { RouteSeo } from "./components/Seo";
 
 import PublicSite from "./pages/PublicSite";
+const DayLayout = lazy(() => import("./pages/DayLayout"));
+const Tasks = lazy(() => import("./pages/Tasks"));
+const StickyNotes = lazy(() => import("./pages/StickyNotes"));
+const Habits = lazy(() => import("./pages/Habits"));
+const AskAI = lazy(() => import("./pages/AskAI"));
+const Sections = lazy(() => import("./pages/Sections"));
 const Today = lazy(() => import("./pages/Today"));
 const Notes = lazy(() =>
   import("./pages/Notes").then((m) => ({ default: m.Notes })),
@@ -85,15 +91,28 @@ function AppRoutes() {
           }
         />
         <Route element={<Workspace />}>
-          {["Today", "Inbox", "Planner", "Timeline", "Tools", "Settings"].map(
-            (section) => (
+          <Route element={<DayLayout />}>
+            <Route path="/today" element={<Today />} />
+            <Route path="/tasks" element={<Tasks />} />
+            <Route path="/sticky-notes" element={<StickyNotes />} />
+            <Route
+              path="/projects"
+              element={<Navigate to="/sticky-notes?tab=projects" replace />}
+            />
+            <Route
+              path="/reminders"
+              element={<Navigate to="/sticky-notes?tab=reminders" replace />}
+            />
+            <Route path="/habits" element={<Habits />} />
+            <Route path="/ask-ai" element={<AskAI />} />
+            {["Planner", "Settings"].map((section) => (
               <Route
                 key={section}
                 path={"/" + section.toLowerCase()}
-                element={<Today key={section} section={section} />}
+                element={<Sections key={section} section={section} />}
               />
-            ),
-          )}
+            ))}
+          </Route>
           <Route path="/notes" element={<Notes />} />
         </Route>
       </Route>

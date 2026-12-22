@@ -18,7 +18,6 @@ coverage/
 .idea/
 .vscode/
 .DS_Store
-prd.md
 *.zip
 *.tar.gz
 *.tgz

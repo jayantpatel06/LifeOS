@@ -1,13 +1,13 @@
-import * as Y from "yjs";
-
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
 function blocks(html) {
   const t = document.createElement("template");
   t.innerHTML = html;
   return Array.from(t.content.childNodes, (n) => n.outerHTML ?? n.textContent);
 }
-// Represent each top-level editor block as a separate shared value. If both
-// clients changed the same block, keep both versions as independent notes.
+
+// Merge top-level HTML blocks independently when both edits keep the same block count;
+// overlapping edits on the same block return null so a separate copy is kept.
 function body(base, left, right) {
   const original = blocks(base),
     a = blocks(left),
@@ -20,28 +20,15 @@ function body(base, left, right) {
     return null;
   if (original.join("") !== base || a.join("") !== left || b.join("") !== right)
     return null;
-  const source = new Y.Doc();
-  const shared = source.getMap("blocks");
-  original.forEach((v, i) => shared.set(String(i), v));
-  const seed = Y.encodeStateAsUpdate(source);
-  for (const branch of [a, b]) {
-    const doc = new Y.Doc();
-    Y.applyUpdate(doc, seed);
-    const state = doc.getMap("blocks");
-    for (let i = 0; i < branch.length; i++) {
-      if (branch[i] === original[i]) continue;
-      if (
-        shared.get(String(i)) !== original[i] &&
-        shared.get(String(i)) !== branch[i]
-      )
-        return null;
-      state.set(String(i), branch[i]);
-    }
-    Y.applyUpdate(source, Y.encodeStateAsUpdate(doc));
-    doc.destroy();
+  const merged = [];
+  for (let i = 0; i < original.length; i++) {
+    if (a[i] === b[i] || a[i] === original[i]) merged.push(b[i]);
+    else if (b[i] === original[i]) merged.push(a[i]);
+    else return null;
   }
-  return original.map((_, i) => shared.get(String(i))).join("");
+  return merged.join("");
 }
+
 export function mergeChanges(base, left, right) {
   if (!base || !left || !right) return null;
   const out = {};

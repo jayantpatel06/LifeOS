@@ -58,12 +58,12 @@ const PRIVACY_ITEMS = [
   [
     Sparkles,
     "Optional AI",
-    "Use local Ollama or LM Studio on this device. Cloud AI requests require explicit confirmation before sending excerpts.",
+    "Use local Ollama on this device for task planning and note summaries, or search locally without any model.",
   ],
   [
     Notebook,
-    "Clips and media",
-    "The optional web clipper passes text through a URL fragment locally. Embedded media loads directly from its hosting site.",
+    "Embedded media",
+    "Local notes and links stay on this device. Embedded YouTube and Instagram media load directly from their hosting site.",
   ],
 ];
 
@@ -74,11 +74,11 @@ const GUIDE_STEPS = [
   ],
   [
     "Capture a thought",
-    "Choose Note and type “Weekend hike”. Press Shift + Enter to add a packing list, then Enter to save it in your Inbox.",
+    "Choose Note and type “Weekend hike”. Press Shift + Enter to add a packing list, then Enter to pin it to Sticky Notes.",
   ],
   [
     "Turn it into a plan",
-    "Switch to Task. Add “Plan weekend hike” and “Buy snacks tomorrow” on separate lines. Star the first task to surface related notes.",
+    "Switch to Task. Add “Plan weekend hike” and “Buy snacks” on separate lines. Star the first task to prioritize it.",
   ],
   [
     "Start a focus session",
@@ -86,7 +86,7 @@ const GUIDE_STEPS = [
   ],
   [
     "Keep a copy",
-    "Use the download icon in Today to export a JSON backup of your notes, tasks and focus data before switching browsers.",
+    "Use Backup and restore in Settings to export a JSON backup of your notes, tasks and focus data before switching browsers.",
   ],
   [
     "Sync when you’re ready",
@@ -363,9 +363,9 @@ export default function PublicSite() {
               <div className="bento-copy">
                 <h3>Capture a whole list in seconds</h3>
                 <p>
-                  Paste tasks into Today, one per line. End any task with
-                  “tomorrow” to schedule it for the next day—unfinished work
-                  carries forward each morning.
+                  Paste tasks into Today, one per line. Schedule future work in
+                  Tasks or Planner. Unfinished work carries forward each
+                  morning.
                 </p>
               </div>
               <div className="bento-widget bento-wave" aria-hidden="true">
@@ -382,12 +382,34 @@ export default function PublicSite() {
                       <stop offset="100%" stopColor="#a7dc2b" />
                     </linearGradient>
                     <linearGradient id="bento-fill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#c6f24e" stopOpacity="0.48" />
-                      <stop offset="100%" stopColor="#c6f24e" stopOpacity="0.04" />
+                      <stop
+                        offset="0%"
+                        stopColor="#c6f24e"
+                        stopOpacity="0.48"
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor="#c6f24e"
+                        stopOpacity="0.04"
+                      />
                     </linearGradient>
                   </defs>
-                  <line x1="0" y1="32" x2="300" y2="32" stroke="rgba(13,17,28,0.08)" strokeDasharray="3 4" />
-                  <line x1="0" y1="64" x2="300" y2="64" stroke="rgba(13,17,28,0.08)" strokeDasharray="3 4" />
+                  <line
+                    x1="0"
+                    y1="32"
+                    x2="300"
+                    y2="32"
+                    stroke="rgba(13,17,28,0.08)"
+                    strokeDasharray="3 4"
+                  />
+                  <line
+                    x1="0"
+                    y1="64"
+                    x2="300"
+                    y2="64"
+                    stroke="rgba(13,17,28,0.08)"
+                    strokeDasharray="3 4"
+                  />
                   <path
                     d="M0 72 C36 68, 48 40, 80 48 C110 55, 122 22, 152 38 C184 54, 198 78, 224 62 C252 44, 266 16, 300 28 L300 96 L0 96 Z"
                     fill="url(#bento-fill)"
@@ -398,7 +420,14 @@ export default function PublicSite() {
                     strokeWidth="3"
                     strokeLinecap="round"
                   />
-                  <circle cx="272" cy="22" r="5" fill="#0d111c" stroke="#c6f24e" strokeWidth="2.5" />
+                  <circle
+                    cx="272"
+                    cy="22"
+                    r="5"
+                    fill="#0d111c"
+                    stroke="#c6f24e"
+                    strokeWidth="2.5"
+                  />
                 </svg>
               </div>
             </article>
@@ -410,9 +439,9 @@ export default function PublicSite() {
               <div className="bento-copy">
                 <h3>Give it ten minutes</h3>
                 <p>
-                  Pick a 10, 25 or 45 minute focus session. Your timer keeps its
-                  finish time across page changes and builds your weekly
-                  timeline.
+                  Choose a preset or set your own focus time. The timer keeps
+                  running as you switch pages and adds finished minutes to
+                  Today.
                 </p>
               </div>
               <div className="bento-widget bento-bars" aria-hidden="true">
@@ -476,7 +505,8 @@ export default function PublicSite() {
                 <div>
                   <h3>Get a second opinion</h3>
                   <p>
-                    Ask Ollama for a realistic plan or fall back to timed blocks.
+                    Ask Ollama for a realistic plan or fall back to timed
+                    blocks.
                   </p>
                 </div>
                 <Sparkles className="bento-star" aria-hidden="true" />

@@ -6,8 +6,8 @@ const KINDS = {
   tasks: "tasks",
   sessions: "device_sessions",
   planner: "planner",
-  tools: "tools",
-  files: "files",
+  stickies: "stickies",
+  lists: "task_lists",
 };
 
 const RECORD_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -64,9 +64,6 @@ async function getDb() {
         .collection(col)
         .createIndex({ user_id: 1, id: 1 }, { unique: true });
     }
-    await db
-      .collection("sync_uploads")
-      .createIndex({ expires: 1 }, { expireAfterSeconds: 0 });
     cache.indexed = true;
   }
 

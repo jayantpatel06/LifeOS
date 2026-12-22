@@ -29,12 +29,27 @@
     500 13.5px/1.4 "DM Sans",
     "Segoe UI",
     sans-serif;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden;
   transition: width 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-.rail:is(:hover, :has(:focus-visible)) {
-  width: 228px;
+.rail-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.rail-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  border-radius: 11px;
+  color: var(--soft);
+}
+.rail-toggle:hover {
+  color: var(--text);
+  background: var(--hover);
 }
 .rail-brand,
 .rail-links :is(a, button),
@@ -56,18 +71,28 @@
 }
 .rail-brand {
   padding: 8px 10px;
-  margin-bottom: 16px;
+  min-width: 0;
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.03em;
   color: var(--text);
 }
 .rail-links {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+.rail-links::-webkit-scrollbar {
+  width: 4px;
 }
 .rail-foot {
+  flex: none;
   margin-top: auto;
   padding-top: 12px;
   border-top: 1px solid var(--line);
@@ -85,8 +110,8 @@
     opacity 160ms ease,
     transform 160ms ease;
 }
-.rail:is(:hover, :has(:focus-visible)) .rail-label,
-.rail:is(:hover, :has(:focus-visible)) .sync-control span {
+.rail[data-collapsed="false"] .rail-label,
+.rail[data-collapsed="false"] .sync-control span {
   opacity: 1;
   transform: translateX(0);
 }
@@ -104,7 +129,8 @@
 }
 .rail-links .rail-more-btn,
 .rail-more-backdrop,
-.rail-more-sheet {
+.rail-more-sheet,
+.rail-label-short {
   display: none;
 }
 .rail-links .active,
@@ -145,13 +171,6 @@
   display: grid;
   gap: 12px;
 }
-.ask-match {
-  color: var(--accent-ink);
-  font-weight: 600;
-}
-.ask-match:hover {
-  text-decoration: underline;
-}
 .ask-form input:not([type="checkbox"]),
 .day .date-field,
 .day .item-form input {
@@ -165,13 +184,14 @@
   overflow: auto;
 }
 .day .section-page {
-  max-width: 810px;
-  padding-block: 40px;
+  width: min(1040px, 94%);
+  max-width: 1040px;
+  padding-block: 20px 32px;
 }
 .section-page h1 {
-  font-size: 34px;
-  letter-spacing: -1.3px;
-  margin-bottom: 18px;
+  font-size: 30px;
+  letter-spacing: -1.1px;
+  margin-bottom: 12px;
 }
 .section-page h2 {
   margin: 0 0 10px;
@@ -180,7 +200,7 @@
   color: var(--soft);
   margin: 8px 0 16px;
 }
-.section-page .item-form {
+.day .item-form {
   display: flex;
   gap: 8px;
   margin: 14px 0;
@@ -188,7 +208,7 @@
 .item-form input {
   flex: 1;
 }
-.section-page .primary {
+.day .primary {
   display: inline-flex;
   background: var(--action);
   color: var(--action-ink);
@@ -262,10 +282,7 @@
     font-size: clamp(9px, 2.6vw, 12px);
     overflow: hidden;
   }
-  .rail:is(:hover, :has(:focus-visible)) {
-    width: 100%;
-  }
-  .rail-brand,
+  .rail-header,
   .rail-foot,
   .rail-links .rail-desktop-only {
     display: none;
@@ -273,8 +290,18 @@
   .rail-links .rail-more-btn {
     display: flex;
   }
+  .rail-label-full {
+    display: none;
+  }
+  .rail-label-short {
+    display: block;
+  }
+  body:has(.workspace) [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
   .rail-links {
     flex-direction: row;
+    overflow: hidden;
     width: 100%;
     gap: 4px;
     padding-inline: 6px;
@@ -301,6 +328,11 @@
     bottom: calc(70px + env(safe-area-inset-bottom));
     z-index: 20;
     width: min(232px, calc(100vw - 20px));
+    max-height: calc(
+      100dvh - 80px - env(safe-area-inset-bottom) - env(safe-area-inset-top)
+    );
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 8px;
     border-radius: 16px;
     border: 1px solid var(--line);
@@ -449,8 +481,7 @@
 .welcome section a,
 .soft,
 .actions,
-.step,
-.weekly > div {
+.step {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -474,7 +505,7 @@
   background: var(--hover);
 }
 .welcome section a:first-of-type:hover,
-.section-page .primary:not(:disabled):hover {
+.day .primary:not(:disabled):hover {
   background: var(--action-hover);
 }
 .welcome section a svg {
@@ -499,8 +530,7 @@
   margin-top: 22px;
 }
 .actions,
-.item-form,
-.weekly > div {
+.item-form {
   flex-wrap: wrap;
 }
 .day .item-form input {
@@ -509,7 +539,6 @@
 .day .item-form input[type="time"] {
   flex: 0 0 116px;
 }
-.ask-form select,
 .day select {
   padding: 10px;
   border: 1px solid var(--field-border);
@@ -518,12 +547,7 @@
 .day li span {
   min-width: 0;
 }
-.day li audio {
-  width: min(100%, 340px);
-  margin-top: 8px;
-}
-.day .soft,
-.pill {
+.day .soft {
   border-radius: 10px;
   background: var(--subtle);
   padding: 9px 13px;
@@ -536,8 +560,7 @@
   background: var(--hover);
   color: var(--text);
 }
-.day .soft[aria-pressed="true"],
-.pill {
+.day .soft[aria-pressed="true"] {
   background: var(--highlight);
   color: var(--tint);
 }
@@ -558,23 +581,6 @@
   height: 16px;
   margin: 0;
 }
-.weekly {
-  padding: 24px 26px;
-  margin-bottom: 20px;
-  background:
-    linear-gradient(95deg, var(--hero) 40%, var(--art-veil)),
-    url("./fuji.svg") center/cover;
-  border-radius: 18px;
-}
-.weekly > div {
-  gap: 16px;
-  margin: 6px 0;
-  font-size: clamp(15px, 2vw, 18px);
-}
-.day .weekly small {
-  color: var(--accent-ink);
-  font-weight: 700;
-}
 .day .record {
   display: flex;
   gap: 8px;
@@ -588,8 +594,7 @@
 }
 .day :is(input, select):focus,
 .note-popup :is(input, select, textarea):focus {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
+  outline: none;
 }
 @media (max-width: 480px) {
   .rail {
@@ -612,9 +617,6 @@
   }
   .day .week button {
     font-size: 12px;
-  }
-  .weekly > div {
-    gap: 8px;
   }
 }
 .section-page .actions + h2 {
@@ -658,7 +660,6 @@
 }
 .day .day-row > button:not([class]),
 .day .item-form button:not([class]),
-.ask-form .actions button:not([class]),
 .note-popup button:not([class]) {
   padding: 6px 9px;
   border-radius: 8px;
@@ -666,13 +667,53 @@
 }
 .day .day-row > button:not([class]):hover,
 .day .item-form button:not([class]):hover,
-.ask-form .actions button:not([class]):hover,
 .note-popup button:not([class]):enabled:hover {
   background: var(--hover);
   color: var(--text);
 }
-:is(.section-page .primary, .welcome section a:first-of-type):not(
-    :disabled
-  ):active {
+:is(.day .primary, .welcome section a:first-of-type):not(:disabled):active {
   background: var(--action-pressed);
+}
+
+@media (min-width: 901px) {
+  .rail[data-collapsed="false"] {
+    width: 208px;
+    padding-inline: 14px;
+  }
+  .rail[data-collapsed="true"] .rail-brand {
+    display: none;
+  }
+  .rail[data-collapsed="true"] :is(.rail-header, .rail-links a, .rail-foot a, .sync-control) {
+    justify-content: center;
+    gap: 0;
+  }
+  .rail[data-collapsed="true"] :is(.rail-label, .sync-control span) {
+    width: 0;
+  }
+  .rail[data-collapsed="true"] .rail-avatar {
+    margin-left: 0;
+  }
+  .rail-links {
+    gap: 5px;
+  }
+  .rail-links a:nth-child(5) {
+    margin-top: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail, .rail-label, .rail .sync-control span {
+    transition: none;
+  }
+}
+.workspace .day {
+  --action: #b4da78;
+  --action-hover: #a5cf63;
+  --action-pressed: #95be57;
+  --highlight: color-mix(in srgb, var(--surface) 65%, #b4da78);
+}
+:root[data-theme="Dark"] .workspace .day {
+  --highlight: #303e30;
+  --accent-ink: #bedf94;
+  --tint: #c7e5a2;
+  --focus: #b4da78;
 }

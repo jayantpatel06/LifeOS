@@ -175,7 +175,7 @@ export function DeviceSync({ children }) {
     </Context.Provider>
   );
 }
-export function SyncControl() {
+export function SyncControl({ showLabel = false }) {
   const { enabled, status, showSync } = useDevice();
   return (
     <button
@@ -185,6 +185,7 @@ export function SyncControl() {
       onClick={showSync}
     >
       {enabled ? <Cloud /> : <CloudOff />}
+      {showLabel && "Cloud sync"}
       <span>{status}</span>
     </button>
   );
@@ -248,12 +249,11 @@ function SyncDialog({ close }) {
                   />
                   {
                     [
-                      "Notes and clips",
-                      "Tasks",
+                      "Notes",
+                      "Tasks and lists",
                       "Focus sessions",
                       "Projects, reminders and habits",
-                      "Tools",
-                      "Files and recordings",
+                      "Sticky Notes",
                     ][i]
                   }
                 </label>

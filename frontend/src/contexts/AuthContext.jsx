@@ -102,6 +102,10 @@ export function AuthProvider({ children }) {
     localStorage.removeItem("lifeos_token");
     setSession({ token: null, user: null });
   }
+  async function deleteAccount() {
+    await api.delete("/auth/me", { timeout: 20000 });
+    logout();
+  }
   if (token && !user) return <main className="p-10">Opening workspace…</main>;
   return (
     <AuthContext.Provider
@@ -110,6 +114,7 @@ export function AuthProvider({ children }) {
         token,
         api,
         logout,
+        deleteAccount,
         isAuthenticated: !!token && !!user,
         login: (email, password) => authenticate("login", { email, password }),
         register: (email, password, username) =>

@@ -30,6 +30,11 @@
     --hero: #edeae0;
     --art-veil: transparent;
     --glow: 0.2;
+    --code-keyword: #7826b8;
+    --code-string: #146537;
+    --code-number: #924209;
+    --code-function: #1e51c0;
+    --match: #ffeb9c;
   }
   :root[data-theme="Dark"] {
     color-scheme: dark;
@@ -58,6 +63,11 @@
     --hero: #1b2335;
     --art-veil: rgba(7, 13, 28, 0.58);
     --glow: 0.09;
+    --code-keyword: #d1a3ff;
+    --code-string: #86efac;
+    --code-number: #fcd34d;
+    --code-function: #93c5fd;
+    --match: #634b13;
   }
   :root {
     --card: var(--background);
@@ -127,13 +137,27 @@ code,
   }
 }
 
-/* Hide scrollbar globally */
+/* Sleek custom scrollbar */
 * {
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE/Edge */
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--foreground) / 0.18) transparent;
 }
 *::-webkit-scrollbar {
-  display: none; /* Chrome/Safari/Opera */
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: hsl(var(--foreground) / 0.16);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--foreground) / 0.34);
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 /* TipTap editor styles */
@@ -292,6 +316,171 @@ code,
   pointer-events: none;
 }
 
+/* Task lists (nested checklists) */
+.tiptap ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.25em;
+}
+.tiptap ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55em;
+}
+.tiptap ul[data-type="taskList"] li > label {
+  flex: none;
+  margin-top: 0.25em;
+  user-select: none;
+}
+.tiptap ul[data-type="taskList"] li > label input[type="checkbox"] {
+  accent-color: var(--accent-ink);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+.tiptap ul[data-type="taskList"] li > div {
+  flex: 1;
+  min-width: 0;
+}
+.tiptap ul[data-type="taskList"] li[data-checked="true"] > div > p {
+  text-decoration: line-through;
+  color: hsl(var(--muted-foreground));
+}
+
+/* Highlight, emoji, math, details, tables, search & lowlight syntax */
+.tiptap mark {
+  border-radius: 0.25em;
+  padding: 0.05em 0.22em;
+  color: #0d111c;
+}
+.tiptap span[data-type="emoji"] {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: baseline;
+}
+.tiptap div[data-type="details"] {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.tiptap div[data-type="details"] > button {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--soft);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.tiptap div[data-type="details"] > button::before {
+  content: "▸";
+  font-size: 13px;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+.tiptap div[data-type="details"].is-open > button::before {
+  transform: rotate(90deg);
+}
+.tiptap div[data-type="details"] > button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.tiptap div[data-type="details"] > div {
+  flex: 1;
+  min-width: 0;
+}
+.tiptap div[data-type="details"] summary {
+  list-style: none;
+  font-weight: 600;
+  cursor: text;
+}
+.tiptap div[data-type="details"] summary::-webkit-details-marker {
+  display: none;
+}
+.tiptap div[data-type="detailsContent"] {
+  margin-top: 0.35rem;
+}
+.tiptap .tiptap-mathematics-render {
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 0.1em 0.3em;
+  transition: background 0.15s;
+}
+.tiptap .tiptap-mathematics-render:hover {
+  background: var(--highlight);
+}
+.tiptap div[data-type="block-math"].tiptap-mathematics-render {
+  display: block;
+  margin: 1rem 0;
+  padding: 0.9rem 1rem;
+  text-align: center;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.tiptap .tableWrapper {
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+.tiptap .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: hsl(var(--primary) / 0.18);
+  pointer-events: none;
+}
+.tiptap :is(th, td) {
+  position: relative;
+}
+.tiptap .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: -2px;
+  width: 4px;
+  background-color: var(--focus);
+  pointer-events: none;
+}
+.tiptap .search-result {
+  background: var(--match);
+  color: var(--text);
+  border-radius: 3px;
+}
+.tiptap .search-result-current {
+  background: var(--action);
+  color: var(--action-ink);
+  outline: 1px solid var(--focus);
+}
+.tiptap pre code .hljs-comment,
+.tiptap pre code .hljs-quote {
+  color: var(--soft);
+  font-style: italic;
+}
+.tiptap pre code .hljs-keyword,
+.tiptap pre code .hljs-selector-tag,
+.tiptap pre code .hljs-literal {
+  color: var(--code-keyword);
+}
+.tiptap pre code .hljs-string,
+.tiptap pre code .hljs-attr,
+.tiptap pre code .hljs-template-tag {
+  color: var(--code-string);
+}
+.tiptap pre code .hljs-number,
+.tiptap pre code .hljs-symbol,
+.tiptap pre code .hljs-bullet {
+  color: var(--code-number);
+}
+.tiptap pre code .hljs-title,
+.tiptap pre code .hljs-section,
+.tiptap pre code .hljs-function {
+  color: var(--code-function);
+}
+
 /* Shared keyboard and pointer states, including controls in portals. */
 :is(button, a, summary, [role="button"], [role="menuitem"]):focus-visible,
 :is(.primary, .soft):focus-within {
@@ -335,10 +524,16 @@ button[aria-disabled="true"] {
   -webkit-text-fill-color: var(--text);
   box-shadow: 0 0 0 1000px var(--field) inset;
 }
-/* These controls share their container's surface and focus treatment. */
+/* No focus rings on inputs, textareas, or selects */
+:is(
+  input:not([type="checkbox"], [type="radio"], [type="file"]),
+  textarea,
+  select
+):is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+/* These controls share their container's surface. */
 .workspace :is(.day-capture textarea, .find input, .page-name) {
   background-color: transparent;
-}
-:is(.day .day-capture, .notebook .find):focus-within {
-  border-color: var(--focus);
 }

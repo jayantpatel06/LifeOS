@@ -1,8 +1,0 @@
-{
-  "manifest_version": 3,
-  "name": "LifeOS Web Clipper",
-  "description": "Review a selection, article or bookmark in your LifeOS notebook.",
-  "version": "1.0.0",
-  "permissions": ["activeTab", "scripting", "storage"],
-  "action": { "default_popup": "popup.html", "default_title": "Clip to LifeOS" }
-}

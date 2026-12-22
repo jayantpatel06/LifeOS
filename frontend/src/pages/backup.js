@@ -2,6 +2,7 @@ import { toast } from "sonner";
 import { dateKey } from "./daily";
 import { derive, encrypt, decrypt, pack } from "../contexts/crypto";
 import { storage } from "../contexts/storage";
+import { migrateStickies } from "../contexts/stickyMigration";
 import { z } from "zod";
 import { dayKey, notesKey, scoped, notify } from "../contexts/sync";
 
@@ -25,6 +26,7 @@ const note = z.object({
 const backup = z.object({
   notes: z.array(note),
   day: z.object({
+    stickiesMigrated: z.boolean().optional(),
     planner: z
       .array(
         z.object({
@@ -41,19 +43,7 @@ const backup = z.object({
         }),
       )
       .default([]),
-    tools: z
-      .array(
-        z.object({
-          id,
-          type: z.enum(["Money", "Trackers", "Reading"]),
-          day: date,
-          title: z.string(),
-          amount: z.number().finite(),
-          done: z.boolean().optional(),
-          url: z.string().regex(/^(https?:\/\/.*|)$/i),
-        }),
-      )
-      .default([]),
+    // Preserve attachments from older backups without creating new file storage.
     files: z
       .array(
         z.object({
@@ -67,6 +57,18 @@ const backup = z.object({
             .regex(/^data:[^,]*;base64,/),
         }),
       )
+      .optional(),
+    lists: z.array(z.object({ id, title: z.string() })).default([]),
+    stickies: z
+      .array(
+        z.object({
+          id,
+          text: z.string(),
+          tint: z.string().optional(),
+          star: z.boolean().optional(),
+          created: z.number().optional(),
+        }),
+      )
       .default([]),
     tasks: z.array(
       z.object({
@@ -74,6 +76,7 @@ const backup = z.object({
         title: z.string(),
         day: date,
         done: date.nullish(),
+        listId: id.nullish(),
         star: z.boolean().optional(),
       }),
     ),
@@ -122,15 +125,22 @@ export function mergeBackup(input, scope) {
   const data = backup.parse(input);
   const keys = [scoped(notesKey, scope), scoped(dayKey, scope)];
   const [before, previous] = keys.map((k) => storage.getItem(k));
-  const day = JSON.parse(previous || '{"tasks":[],"sessions":[]}');
+  const currentNotes = JSON.parse(before || "[]");
+  const day = migrateStickies(
+    JSON.parse(previous || '{"tasks":[],"sessions":[]}'),
+    currentNotes,
+  );
   const merge = (current, incoming) => {
     const all = new Map(current.map((row) => [row.id, row]));
     for (const row of incoming) if (!all.has(row.id)) all.set(row.id, row);
     return [...all.values()];
   };
-  const notes = merge(JSON.parse(before || "[]"), data.notes);
-  for (const k of ["tasks", "sessions", "planner", "files", "tools"])
-    day[k] = merge(day[k] || [], data.day[k]);
+  const notes = merge(currentNotes, data.notes);
+  // Old backups can arrive after this workspace has already upgraded.
+  const incoming = migrateStickies(data.day, notes.slice(currentNotes.length));
+  for (const k of ["tasks", "sessions", "planner", "lists", "stickies"])
+    day[k] = merge(day[k] || [], incoming[k]);
+  if (incoming.files?.length) day.files = merge(day.files || [], incoming.files);
   storage.setItem(keys[0], JSON.stringify(notes));
   try {
     storage.setItem(keys[1], JSON.stringify(day));

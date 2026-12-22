@@ -2,11 +2,12 @@ User-agent: *
 Allow: /
 Disallow: /welcome
 Disallow: /today
-Disallow: /inbox
+Disallow: /tasks
 Disallow: /notes
+Disallow: /sticky-notes
+Disallow: /habits
 Disallow: /planner
-Disallow: /timeline
-Disallow: /tools
+Disallow: /ask-ai
 Disallow: /settings
 Disallow: /login
 Disallow: /api

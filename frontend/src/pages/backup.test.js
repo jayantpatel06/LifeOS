@@ -1,5 +1,6 @@
 import { snapshot, mergeBackup, protect, unprotect } from "./backup";
 import { notesKey, dayKey, scoped } from "../contexts/sync";
+import { migrateStickies } from "../contexts/stickyMigration";
 
 const item = {
   id: "6d1c48dc-fbac-4cf3-8990-8a5374c0a97c",
@@ -9,6 +10,51 @@ const item = {
 const data = { notes: [], day: { tasks: [item], sessions: [] } };
 
 afterEach(() => localStorage.clear());
+
+const oldSticky = {
+  id: item.id,
+  title: "Packing",
+  categories: ["Sticky Notes"],
+  content: "<p>Hat &amp; scarf<br>Boots</p><p>Gloves</p>",
+  tags: ["tint:mint"],
+  is_favorite: true,
+  created_at: "2026-12-19T09:00:00Z",
+  updated_at: "2026-12-19T09:00:00Z",
+};
+
+test("upgrade preserves existing cards and ignores other notebooks", () => {
+  const card = { id: item.id, text: "Already edited" };
+  const notes = [
+    oldSticky,
+    { ...oldSticky, id: crypto.randomUUID(), categories: ["Inbox"] },
+  ];
+  const upgraded = migrateStickies({ stickies: [card] }, notes);
+  expect(upgraded.stickies).toEqual([card]);
+  const deleted = { ...upgraded, stickies: [] };
+  expect(migrateStickies(deleted, notes)).toBe(deleted);
+});
+
+test("old backups migrate once and new backups preserve deleted stickies", () => {
+  const legacy = { notes: [oldSticky], day: data.day };
+  mergeBackup(legacy, "one");
+  const saved = snapshot("one");
+  expect(saved.notes).toEqual([oldSticky]);
+  expect(saved.day.stickies).toEqual([
+    {
+      id: item.id,
+      text: "Packing\nHat & scarf\nBoots\nGloves",
+      star: true,
+      tint: "mint",
+    },
+  ]);
+  saved.day.stickies = [];
+  localStorage.setItem(scoped(dayKey, "one"), JSON.stringify(saved.day));
+  mergeBackup(legacy, "one");
+  expect(snapshot("one").day.stickies).toEqual([]);
+  mergeBackup(saved, "two");
+  expect(snapshot("two").day.stickies).toEqual([]);
+  expect(snapshot(null).notes).toEqual([]);
+});
 
 test("restore is additive and stays within the selected profile", () => {
   mergeBackup(data, "me");
@@ -70,4 +116,26 @@ test("restore accepts legacy and current cloud timestamps", () => {
       Date.parse(created_at),
     );
   }
+});
+
+test("task headings and plain text stickies survive backup restore", () => {
+  const lists = [{ id: crypto.randomUUID(), title: "Home" }];
+  const stickies = [
+    {
+      id: crypto.randomUUID(),
+      text: "one\ntwo",
+      tint: "sky",
+      star: true,
+      created: 1,
+    },
+  ];
+  const tasks = [{ ...item, listId: lists[0].id }];
+  mergeBackup(
+    { notes: [], day: { tasks, lists, stickies, sessions: [] } },
+    null,
+  );
+  expect(snapshot(null)).toMatchObject({
+    notes: [],
+    day: { tasks, lists, stickies },
+  });
 });

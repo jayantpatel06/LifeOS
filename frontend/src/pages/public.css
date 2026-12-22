@@ -852,5 +852,5 @@
 .preview-body textarea {
   color: var(--text);
   background: var(--surface);
-  outline-color: var(--focus);
+  outline: none;
 }

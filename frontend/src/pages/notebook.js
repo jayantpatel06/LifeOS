@@ -5,11 +5,11 @@ import { scoped, notesKey, store } from "../contexts/sync";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-export function useNotebook(enabled = true) {
+export function useNotebook() {
   const { scope } = useDevice();
   const key = scoped(notesKey, scope);
   const [externalRevision, setExternalRevision] = useState(0);
-  const [notes, setNotes] = useState(enabled ? null : []);
+  const [notes, setNotes] = useState(null);
   const [status, setStatus] = useState("");
   const current = useRef([]);
   const checkpoint = useRef(new Map());
@@ -25,7 +25,6 @@ export function useNotebook(enabled = true) {
     show(data);
   }
   useEffect(() => {
-    if (!enabled) return;
     try {
       const data = JSON.parse(storage.getItem(key) ?? "[]");
       if (!Array.isArray(data)) throw new Error();
@@ -56,7 +55,7 @@ export function useNotebook(enabled = true) {
       window.removeEventListener("storage", syncLocal);
       window.removeEventListener("beforeunload", warn);
     };
-  }, [key, enabled]);
+  }, [key]);
 
   function change(id, patch) {
     const old = current.current.find((n) => n.id === id);

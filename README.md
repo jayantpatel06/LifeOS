@@ -1,12 +1,25 @@
 # LifeOS
 
-LifeOS is an installable, offline-first web app. Open **Today** without an account to start using notes, tasks, focus, Inbox, Planner, Timeline and Tools. The [workspace guide](WORKSPACE.md) covers local AI, backups, the browser clipper and sync.
+LifeOS is an installable, offline-first web app. All eight workspace pages work without an account.
+
+| Page | What you can do |
+| --- | --- |
+| Today (`/today`) | Add tasks for today, pin plain-text stickies, check habits and run a custom focus timer. |
+| Tasks (`/tasks`) | Organize tasks under named lists and switch between list, Kanban and matrix views. |
+| Notes (`/notes`) | Write, search and organize notes. |
+| Sticky Notes (`/sticky-notes`) | Edit, color and pin text on an independent board. |
+| Habits (`/habits`) | Check off today’s routines and correct the last seven days. |
+| Planner (`/planner`) | Schedule tasks, projects and reminders. |
+| Ask AI (`/ask-ai`) | Chat with a local Ollama model or search notes without a model. Chat history lasts until reload or New chat. |
+| Settings (`/settings`) | Manage preferences, backups and optional encrypted sync. |
+
+On mobile, open **Menu** for Habits, Planner, Ask AI and Settings. Older sticky notes are copied automatically on the first workspace visit after upgrade. Originals stay in Notes. Task lists sync with Tasks. Sticky Notes has its own sync checkbox.
 
 ## Offline use
 
 Open the production site once while online and let it finish loading. The service worker caches the app interface, including the workspace routes. Install it from your browser or bookmark `/today`. Use the same site address and browser profile each time. Encrypted records and recovery copies live in IndexedDB. Clearing site data removes local records, so keep a backup.
 
-Editing, search, planning, timers and exports work offline. Account actions, device sync, remote media and cloud AI need a connection. Local AI needs a running model on your device. When you reconnect with the workspace open, enabled sync resumes. If your session expired, sign in again to sync.
+Editing, search, planning, timers and exports work offline. Account actions, device sync and remote media need a connection. Local AI needs a running model on your device. When you reconnect with the workspace open, enabled sync resumes. If your session expired, sign in again to sync.
 
 ## Deploy on Vercel
 
