@@ -1,0 +1,11 @@
+{
+  "name": "lifeos",
+  "private": true,
+  "scripts": {
+    "test": "node --test api/_lib/*.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "mongodb": "^6.15.0"
+  }
+}

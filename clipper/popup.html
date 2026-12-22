@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>LifeOS Web Clipper</title>
+<style>body{width:290px;padding:16px;font:14px system-ui;color:#252531}h1{font-size:20px}button,input,select{width:100%;padding:10px;border:1px solid #dedce6;border-radius:8px;margin:6px 0 12px;box-sizing:border-box}button{background:#7055db;color:white;font-weight:600;cursor:pointer}p{font-size:12px;color:#625f70}</style>
+<h1>Clip to LifeOS</h1>
+<label>Capture<select id="mode"><option value="selection">Selected text</option><option value="article">Article text</option><option value="bookmark">Bookmark</option></select></label>
+<label>LifeOS address<input type="url" id="origin" value="http://127.0.0.1:3011"></label>
+<p>Only use your own LifeOS address. Text is limited to 50,000 characters.</p>
+<button id="clip">Review in LifeOS →</button><p role="alert"></p>
+<script src="popup.js"></script></html>

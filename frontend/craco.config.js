@@ -3,14 +3,8 @@ const path = require("path");
 require("dotenv").config();
 
 
-const isDevServer = process.env.NODE_ENV !== "production";
-
-// Environment variable override
-const config = {
-  // Add any custom config here if needed
-};
-
 const webpackConfig = {
+  jest: { configure: {moduleNameMapper: {"^lib0/(.*)$":"<rootDir>/node_modules/lib0/dist/$1.cjs"}} },
   eslint: {
     configure: {
       extends: ["plugin:react-hooks/recommended"],
@@ -19,6 +13,12 @@ const webpackConfig = {
         "react-hooks/exhaustive-deps": "warn",
       },
     },
+  },
+  devServer: (config) => {
+    if (Array.isArray(config.allowedHosts) && !config.allowedHosts[0]) {
+      config.allowedHosts = 'auto';
+    }
+    return config;
   },
   webpack: {
     alias: {
@@ -41,7 +41,5 @@ const webpackConfig = {
     },
   },
 };
-
-module.exports = webpackConfig;
 
 module.exports = webpackConfig;

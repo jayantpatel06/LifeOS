@@ -1,8 +1,13 @@
 {
     "short_name": "LifeOS",
-    "name": "LifeOS - Life Manager",
-    "description": "LifeOS is a gamified productivity workspace for tasks, notes, budgets, and focus sessions.",
+    "name": "LifeOS",
+    "description": "Plan your day, capture notes and focus offline with optional sync.",
     "icons": [
+        {
+            "src": "icon.svg",
+            "type": "image/svg+xml",
+            "sizes": "any"
+        },
         {
             "src": "favicon.ico",
             "sizes": "64x64 32x32 24x24 16x16",
@@ -19,8 +24,8 @@
             "sizes": "512x512"
         }
     ],
-    "start_url": ".",
+    "start_url": "/today",
     "display": "standalone",
-    "theme_color": "#0f172a",
-    "background_color": "#0f172a"
+    "theme_color": "#f4f2ec",
+    "background_color": "#f4f2ec"
 }

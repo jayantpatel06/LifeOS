@@ -5,20 +5,20 @@ import { cva } from "class-variance-authority";
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-neu-sm hover:shadow-neu hover:brightness-110 active:shadow-neu-inset",
+          "bg-primary text-primary-foreground hover:bg-[var(--action-hover)] active:bg-[var(--action-pressed)]",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-neu-sm hover:shadow-neu hover:brightness-110 active:shadow-neu-inset",
+          "bg-destructive text-destructive-foreground hover:brightness-90",
         outline:
-          "bg-background shadow-neu-sm hover:bg-accent/10 hover:text-accent-foreground active:shadow-neu-inset",
+          "border border-input bg-background hover:bg-[var(--hover)] active:bg-[var(--pressed)]",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-neu-sm hover:shadow-neu hover:brightness-110 active:shadow-neu-inset",
-        ghost: "hover:bg-accent/10 hover:text-accent-foreground rounded-xl",
-        link: "text-primary underline-offset-4 hover:underline",
+          "bg-secondary text-secondary-foreground hover:brightness-90",
+        ghost: "hover:bg-[var(--hover)] hover:text-foreground active:bg-[var(--pressed)] rounded-xl",
+        link: "text-[color:var(--accent-ink)] underline-offset-4 hover:underline",
       },
       size: {
         default: "h-9 px-4 py-2",

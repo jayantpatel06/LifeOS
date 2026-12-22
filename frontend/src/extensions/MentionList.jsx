@@ -56,13 +56,13 @@ export const MentionList = forwardRef((props, ref) => {
             {props.items.length ? (
                 props.items.map((item, index) => (
                     <button
-                        className={`flex items-center gap-2 w-full px-2 py-1.5 text-sm rounded-sm text-left transition-colors ${index === selectedIndex ? 'bg-primary/20 text-primary font-medium' : 'hover:bg-muted/50'
+                        className={`flex items-center gap-2 w-full px-2 py-1.5 text-sm rounded-sm text-left transition-colors ${index === selectedIndex ? 'bg-accent text-accent-foreground font-medium' : 'hover:bg-[var(--hover)]'
                             }`}
                         key={item.id}
                         onClick={() => selectItem(index)}
                     >
                         {item.isNew ? (
-                            <Plus className="w-4 h-4 text-emerald-500" />
+                            <Plus className="w-4 h-4 text-[color:var(--accent-ink)]" />
                         ) : (
                             <FileText className="w-4 h-4 opacity-70" />
                         )}
@@ -70,7 +70,7 @@ export const MentionList = forwardRef((props, ref) => {
                             {item.isNew ? `Create sub-page: "${item.title}"` : item.title}
                         </span>
                         {!item.isNew && item.parentTitle && (
-                            <span className="text-xs text-muted-foreground/60 ml-auto shrink-0">in {item.parentTitle}</span>
+                            <span className="text-xs text-muted-foreground ml-auto shrink-0">in {item.parentTitle}</span>
                         )}
                     </button>
                 ))

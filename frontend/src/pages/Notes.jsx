@@ -1,900 +1,1128 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useAuth } from '../contexts/AuthContext';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
+import { SyncControl } from "../contexts/DeviceSync";
+import { Clipper } from "./Clipper";
+import { useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { format, isToday, isYesterday, subDays } from "date-fns";
+import {
+  Image,
+  Plus,
+  FileText,
+  Star,
+  Clock3,
+  Notebook,
+  PanelLeft,
+  Search,
+  ArrowDownWideNarrow,
+  ChevronRight,
+  Maximize2,
+  Minimize2,
+  Ellipsis,
+  Check,
+  Menu,
+  ArrowLeft,
+  CalendarDays,
+  Tags,
+  Trash2,
+  Copy,
+  CornerDownRight,
+  X,
+  ChevronDown,
+  LayoutGrid,
+  List,
+  FolderPlus,
+} from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  DropdownMenuItem,
+} from "../components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../components/ui/dialog';
-import { ScrollArea } from '../components/ui/scroll-area';
-import { toast } from 'sonner';
-import { format } from 'date-fns';
-import { useEditor, EditorContent } from '@tiptap/react';
-import { cn } from '../lib/utils';
-import { useRef } from 'react';
-import StarterKit from '@tiptap/starter-kit';
-import Image from '@tiptap/extension-image';
-import Youtube from '@tiptap/extension-youtube';
-import Placeholder from '@tiptap/extension-placeholder';
-import Mention from '@tiptap/extension-mention';
-import createSuggestion from '../extensions/suggestion';
-import Instagram from '../extensions/Instagram';
-import { isInstagramUrl, getInstagramId } from '../extensions/Instagram';
-import {
-  Plus, FileText, Trash2, Edit, Star, StarOff,
-  Bold, Italic, Strikethrough, Code, List, ListOrdered, Quote, Heading1, Heading2,
-  Link as LinkIcon, Image as ImageIcon,
-  Search, ChevronRight, ChevronDown, File, Upload, ArrowLeft, X
-} from 'lucide-react';
+  DialogDescription,
+} from "../components/ui/dialog";
+import { NoteEditor } from "./NoteEditor";
+import { useNotebook } from "./notebook";
 
-// --- Editor Toolbar (Reused) ---
-const EditorToolbar = ({ editor, onBack }) => {
-  const { api } = useAuth();
-  const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
-  const [linkUrl, setLinkUrl] = useState('');
-  if (!editor) return null;
-
-  const handleOpenLinkDialog = () => {
-    setLinkUrl(editor.getAttributes('link').href || '');
-    setIsLinkDialogOpen(true);
-  };
-
-  const handleCloseLinkDialog = (open) => {
-    setIsLinkDialogOpen(open);
-    if (!open) {
-      setLinkUrl('');
+const colors = ["#75a817", "#2d6cdf", "#e07a38", "#0f9d8a", "#c85a82"];
+const book = (n) => n.categories?.[0] || "General";
+const title = (n) => n?.title || "Untitled";
+const emblems = new Map([
+  ["Travel", "⛩️"],
+  ["Personal", "🌱"],
+  ["Work", "💼"],
+  ["Reading", "📚"],
+]);
+const preview = (html) => {
+  const el = document.createElement("template");
+  el.innerHTML = html.replace(/<\//g, " </");
+  const text = el.content.textContent.trim().replace(/\s+/g, " ");
+  if (text) return text;
+  if (el.content.querySelector("[data-youtube-video]")) return "YouTube video";
+  if (el.content.querySelector("[data-instagram-embed]"))
+    return "Instagram post";
+  if (el.content.querySelector("img")) return "Image";
+  return "";
+};
+function Action({ label, icon: Icon, onClick, style, className = "" }) {
+  return (
+    <button
+      className={"note-action " + className}
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+    >
+      <Icon style={style} />
+    </button>
+  );
+}
+function Options({ label, children, icon: Icon = Ellipsis }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className="note-action"
+        title={label}
+        aria-label={label}
+      >
+        <Icon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="note-popup">
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+export function Notes() {
+  const { notes, status, change, create, remove, history, externalRevision } =
+    useNotebook();
+  const [filter, setFilter] = useState("All notes");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("Last edited");
+  const [view, setView] = useState(
+    () => localStorage.getItem("lifeos.notesView") || "grid",
+  );
+  const [params, setParams] = useSearchParams();
+  const [selected, select] = useState(params.get("id"));
+  const [treeOpen, setTreeOpen] = useState(false);
+  const [treeQuery, setTreeQuery] = useState("");
+  const [collapsedBooks, setCollapsedBooks] = useState(() => new Set());
+  const [collapsedNodes, setCollapsedNodes] = useState(() => new Set());
+  const [favOpen, setFavOpen] = useState(true);
+  const opened = useRef(false);
+  useEffect(() => {
+    const paramId = params.get("id");
+    if (paramId) {
+      select(paramId);
+      setTreeOpen(false);
     }
-  };
-
-  const handleLinkSubmit = (e) => {
-    e.preventDefault();
-    const url = linkUrl.trim();
-    if (!url) return;
-
-    editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
-    handleCloseLinkDialog(false);
-  };
-
-  const handleImageUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const toastId = toast.loading('Uploading image...');
-      try {
-        const formData = new FormData();
-        formData.append('file', file);
-        const res = await api.post('/upload-image', formData, {
-          headers: { 'Content-Type': 'multipart/form-data' }
-        });
-
-        const baseUrl = process.env.REACT_APP_BACKEND_URL || '';
-        const rawThumb = res.data.thumbnailUrl || res.data.url;
-        const thumbUrl = rawThumb?.startsWith('http') ? rawThumb : `${baseUrl}${rawThumb || ''}`;
-        const rawFull = res.data.fullImageUrl || thumbUrl;
-        const fullUrl = rawFull?.startsWith('http') ? rawFull : `${baseUrl}${rawFull || ''}`;
-
-        if (!thumbUrl) throw new Error('Upload response missing thumbnail URL');
-
-        editor.commands.setImage({
-          src: thumbUrl,
-          alt: fullUrl,
-          title: res.data.fullImageId || ''
-        });
-        toast.success('Image uploaded', { id: toastId });
-      } catch {
-        toast.error('Failed to upload image', { id: toastId });
+  }, [params]);
+  useEffect(() => {
+    if (!notes || opened.current || !params.has("new")) return;
+    opened.current = true;
+    setParams({}, { replace: true });
+    add();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notes, params]);
+  const [collapsed, collapse] = useState(false);
+  const [focus, expand] = useState(false);
+  const [past, setPast] = useState([]);
+  const [dialog, setDialog] = useState("");
+  const [value, setValue] = useState("");
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const search = useRef();
+  const treeSearch = useRef();
+  const titleInput = useRef();
+  const previews = useRef(new Map());
+  const sortNotes = (list) =>
+    [...list].sort((a, b) =>
+      sort === "Title"
+        ? title(a).localeCompare(title(b))
+        : (sort === "Oldest" ? 1 : -1) *
+          (new Date(a.updated_at) - new Date(b.updated_at)),
+    );
+  const visible = useMemo(() => {
+    const term = query.toLowerCase().trim();
+    const recent = filter === "Recent" ? subDays(new Date(), 7) : null;
+    const next = new Map();
+    const list = (notes || []).filter((n) => {
+      const old = previews.current.get(n.id);
+      const text =
+        old && old.html === n.content ? old.text : preview(n.content || "");
+      next.set(n.id, { html: n.content, text });
+      if (filter === "Favorites" && !n.is_favorite) return false;
+      if (recent && new Date(n.updated_at) < recent) return false;
+      if (filter.startsWith("book:") && book(n) !== filter.slice(5))
+        return false;
+      if (filter.startsWith("#") && !n.tags?.includes(filter.slice(1)))
+        return false;
+      if (!term) return true;
+      return [title(n), text, book(n), ...(n.tags || [])]
+        .join(" ")
+        .toLowerCase()
+        .includes(term);
+    });
+    previews.current = next;
+    return list.sort((a, b) =>
+      sort === "Title"
+        ? title(a).localeCompare(title(b))
+        : (sort === "Oldest" ? 1 : -1) *
+          (new Date(a.updated_at) - new Date(b.updated_at)),
+    );
+  }, [notes, filter, query, sort]);
+  const note = selected ? notes?.find((n) => n.id === selected) || null : null;
+  useEffect(() => {
+    if (!note || !notes) return;
+    const activeBook = book(note);
+    setCollapsedBooks((prev) => {
+      if (!prev.has(activeBook)) return prev;
+      const next = new Set(prev);
+      next.delete(activeBook);
+      return next;
+    });
+    const ancestors = [];
+    let cur = note.parent_id;
+    const seen = new Set([note.id]);
+    while (cur && !seen.has(cur)) {
+      seen.add(cur);
+      const found = notes.find((n) => n.id === cur);
+      if (!found) break;
+      ancestors.push(found.id);
+      cur = found.parent_id;
+    }
+    if (ancestors.length) {
+      setCollapsedNodes((prev) => {
+        if (!ancestors.some((id) => prev.has(id))) return prev;
+        const next = new Set(prev);
+        ancestors.forEach((id) => next.delete(id));
+        return next;
+      });
+    }
+  }, [note, notes]);
+  function changeView(nextView) {
+    setView(nextView);
+    localStorage.setItem("lifeos.notesView", nextView);
+  }
+  function choose(id) {
+    select(id);
+    setTreeOpen(false);
+    if (params.has("id")) setParams({ id }, { replace: true });
+  }
+  function openNote(id) {
+    setQuery("");
+    setFilter("All notes");
+    choose(id);
+  }
+  function closeNote() {
+    select(null);
+    expand(false);
+    setTreeOpen(false);
+    if (params.has("id")) setParams({}, { replace: true });
+  }
+  function browse(name) {
+    setQuery("");
+    setFilter(name);
+    closeNote();
+  }
+  function ask(name, initial = "") {
+    setValue(initial);
+    setDialog(name);
+  }
+  function toggleBook(name) {
+    setCollapsedBooks((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  }
+  function toggleNode(id) {
+    setCollapsedNodes((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+  useEffect(() => {
+    function shortcut(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        expand(false);
+        if (note) {
+          collapse(false);
+          setTreeOpen(true);
+          requestAnimationFrame(() => treeSearch.current?.focus());
+        } else {
+          requestAnimationFrame(() => search.current?.focus());
+        }
+      }
+      if (e.key === "Escape" && !dialog) {
+        expand(false);
+        setTreeOpen(false);
       }
     }
-    e.target.value = '';
-  };
-
-  const ToolbarBtn = ({ onClick, isActive, icon: Icon, title }) => (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      onClick={onClick}
-      className={cn("h-8 w-8", isActive ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground')}
-      title={title}
-    >
-      <Icon className="w-4 h-4" />
-    </Button>
-  );
-
-  return (
-    <>
-      <div className="bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 p-1 pl-5 flex flex-wrap gap-1 sticky top-0 z-10 items-center shadow-neu-inset-sm rounded-b-xl">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={onBack}
-          className="h-8 w-8 mr-1 text-muted-foreground hover:text-foreground"
-          title="Back to Notes"
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </Button>
-        <div className="w-px h-5 bg-muted-foreground/15 rounded-full mx-1 self-center" />
-
-        <ToolbarBtn onClick={() => editor.chain().focus().toggleBold().run()} isActive={editor.isActive('bold')} icon={Bold} title="Bold" />
-        <ToolbarBtn onClick={() => editor.chain().focus().toggleItalic().run()} isActive={editor.isActive('italic')} icon={Italic} title="Italic" />
-        <ToolbarBtn onClick={() => editor.chain().focus().toggleStrike().run()} isActive={editor.isActive('strike')} icon={Strikethrough} title="Strikethrough" />
-
-        <div className="w-px h-5 bg-muted-foreground/15 rounded-full mx-1 self-center" />
-
-        <ToolbarBtn onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} isActive={editor.isActive('heading', { level: 1 })} icon={Heading1} title="Heading 1" />
-        <ToolbarBtn onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} isActive={editor.isActive('heading', { level: 2 })} icon={Heading2} title="Heading 2" />
-
-        <div className="w-px h-5 bg-muted-foreground/15 rounded-full mx-1 self-center" />
-
-        <ToolbarBtn onClick={() => editor.chain().focus().toggleBulletList().run()} isActive={editor.isActive('bulletList')} icon={List} title="Bullet List" />
-        <ToolbarBtn onClick={() => editor.chain().focus().toggleOrderedList().run()} isActive={editor.isActive('orderedList')} icon={ListOrdered} title="Ordered List" />
-        <ToolbarBtn onClick={() => editor.chain().focus().toggleBlockquote().run()} isActive={editor.isActive('blockquote')} icon={Quote} title="Quote" />
-        <ToolbarBtn onClick={() => editor.chain().focus().toggleCodeBlock().run()} isActive={editor.isActive('codeBlock')} icon={Code} title="Code Block" />
-
-        <div className="w-px h-5 bg-muted-foreground/15 rounded-full mx-1 self-center" />
-
-        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={() => document.getElementById('image-upload').click()} title="Upload Image">
-          <Upload className="w-4 h-4" />
-        </Button>
-        <input type="file" id="image-upload" accept="image/*" onChange={handleImageUpload} className="hidden" />
-
-        <ToolbarBtn
-          onClick={() => {
-            if (editor.isActive('link')) {
-              editor.chain().focus().unsetLink().run();
-            } else {
-              handleOpenLinkDialog();
-            }
-          }}
-          isActive={editor.isActive('link')}
-          icon={LinkIcon}
-          title="Link"
-        />
-      </div>
-
-      <Dialog open={isLinkDialogOpen} onOpenChange={handleCloseLinkDialog}>
-        <DialogContent className="sm:max-w-[420px]">
-          <DialogHeader>
-            <DialogTitle>Add Link</DialogTitle>
-            <DialogDescription>
-              Enter the URL to apply to the current selection.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleLinkSubmit} className="space-y-4">
-            <Input
-              value={linkUrl}
-              onChange={(e) => setLinkUrl(e.target.value)}
-              placeholder="https://example.com"
-              autoFocus
-            />
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => handleCloseLinkDialog(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={!linkUrl.trim()}>
-                Add Link
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-};
-
-// --- Tree View Components ---
-
-const NoteTreeItem = ({ note, level, onSelect, selectedId, onToggleExpand, expandedIds, onCreateChild, onDelete, onToggleFavorite, editingId, onRename, onCancelEdit }) => {
-  const hasChildren = note.children && note.children.length > 0;
-  const isExpanded = expandedIds.includes(note.id);
-  const isSelected = selectedId === note.id;
-  const isEditing = editingId === note.id;
-  const inputRef = useRef(null);
-
-  useEffect(() => {
-    if (isEditing && inputRef.current) {
-      inputRef.current.focus();
-      inputRef.current.select();
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [dialog, note]);
+  const { books, tags, counts, palette, favorites } = useMemo(() => {
+    const counts = new Map(),
+      tags = new Set();
+    let favorites = 0;
+    for (const n of notes || []) {
+      const name = book(n);
+      counts.set(name, (counts.get(name) || 0) + 1);
+      for (const tag of n.tags || []) tags.add(tag);
+      if (n.is_favorite) favorites++;
     }
-  }, [isEditing]);
-
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter') {
-      onRename(note.id, e.target.value);
-    } else if (e.key === 'Escape') {
-      onCancelEdit();
-    }
-  };
-
-  const handleBlur = (e) => {
-    onRename(note.id, e.target.value);
-  };
-
-  return (
-    <div className="select-none">
-      <div
-        className={cn(
-          "group flex items-center gap-2 py-2.5 px-3 rounded-2xl cursor-pointer transition-all duration-150 text-base",
-          isSelected
-            ? "bg-primary/10 text-primary font-semibold shadow-neu-sm"
-            : "text-foreground/80 hover:bg-muted/60 hover:text-foreground hover:shadow-neu-xs"
+    const books = [...counts.keys()].sort();
+    const palette = new Map(
+      books.map((name, i) => [name, colors[i % colors.length]]),
+    );
+    return { books, tags: [...tags].sort(), counts, palette, favorites };
+  }, [notes]);
+  if (!notes)
+    return (
+      <div className="notebook grid place-items-center">
+        {status ? (
+          <button onClick={() => window.location.reload()}>
+            Could not load notes. Retry
+          </button>
+        ) : (
+          "Opening notes…"
         )}
-        style={{ paddingLeft: `${level * 16 + 4}px` }}
-        onClick={() => onSelect(note)}
-      >
+      </div>
+    );
+  const parent = notes.find((n) => n.id === note?.parent_id);
+  const children = notes.filter((n) => n.parent_id && n.parent_id === note?.id);
+  const edit = (patch) => {
+    select(note.id);
+    change(note.id, patch);
+  };
+  async function add(extra = {}, inline = false) {
+    const item = await create({
+      title: "",
+      content: "",
+      categories: [filter.startsWith("book:") ? filter.slice(5) : "General"],
+      is_favorite: filter === "Favorites",
+      tags: filter.startsWith("#") ? [filter.slice(1)] : [],
+      ...extra,
+    });
+    if (item && !inline) {
+      openNote(item.id);
+      requestAnimationFrame(() => titleInput.current?.focus());
+    }
+    return item;
+  }
+  async function submit(e) {
+    e.preventDefault();
+    const input = value.trim();
+    if (dialog === "Delete note") {
+      const target = pendingDelete || note;
+      if (!target || !(await remove(target.id))) return;
+      setPendingDelete(null);
+      if (target.id === note?.id) closeNote();
+    } else if (!input) return;
+    else if (dialog === "New notebook") {
+      if (!(await add({ categories: [input] }))) return;
+    } else if (dialog === "Move to notebook")
+      edit({
+        categories: [
+          input,
+          ...(note.categories || []).slice(1).filter((b) => b !== input),
+        ],
+      });
+    else if (input === "#") return;
+    else
+      edit({
+        tags: [...new Set([...(note.tags || []), input.replace(/^#/, "")])],
+      });
+    setDialog("");
+  }
+  const label = filter.replace(/^book:/, "");
+  const treeTerm = treeQuery.toLowerCase().trim();
+  const noteById = new Map(notes.map((n) => [n.id, n]));
+  const treeNotes = treeTerm
+    ? sortNotes(
+        notes.filter((n) =>
+          [title(n), book(n), ...(n.tags || [])]
+            .join(" ")
+            .toLowerCase()
+            .includes(treeTerm),
+        ),
+      )
+    : sortNotes(notes);
+  const treeIds = new Set(treeNotes.map((n) => n.id));
+  const favNotes = treeNotes.filter((n) => n.is_favorite);
+  const treeChildren = new Map();
+  for (const n of treeNotes) {
+    if (n.parent_id && treeIds.has(n.parent_id)) {
+      const list = treeChildren.get(n.parent_id) || [];
+      list.push(n);
+      treeChildren.set(n.parent_id, list);
+    }
+  }
+  function renderTreeBranch(n, depth = 0, seen = new Set()) {
+    if (seen.has(n.id)) return null;
+    const nextSeen = new Set(seen);
+    nextSeen.add(n.id);
+    const kids = treeChildren.get(n.id) || [];
+    const isCollapsed = collapsedNodes.has(n.id) && !treeTerm;
+    const isCurrent = note?.id === n.id;
+    return (
+      <div className="tree-branch" key={n.id}>
         <div
-          className={cn("p-0.5 rounded-lg hover:bg-muted-foreground/20 transition-colors cursor-pointer", !hasChildren && "invisible")}
-          onClick={(e) => { e.stopPropagation(); onToggleExpand(note.id); }}
+          className={"tree-row" + (isCurrent ? " chosen" : "")}
+          style={{ paddingLeft: `${8 + depth * 15}px` }}
         >
-          {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-        </div>
-
-        <div className="flex items-center gap-2.5 flex-1 min-w-0">
-          <FileText className={cn("w-4 h-4 shrink-0", note.is_favorite ? "text-yellow-500" : "opacity-60")} />
-          {isEditing ? (
-            <input
-              ref={inputRef}
-              defaultValue={note.title || ''}
-              onKeyDown={handleKeyDown}
-              onBlur={handleBlur}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-background rounded-xl shadow-neu-inset-sm px-1.5 py-0.5 text-base w-full focus:outline-none focus:ring-1 focus:ring-primary"
-              placeholder="Page title"
-            />
+          {kids.length > 0 ? (
+            <button
+              type="button"
+              className="tree-toggle"
+              aria-label={
+                (isCollapsed ? "Expand " : "Collapse ") + title(n)
+              }
+              onClick={() => toggleNode(n.id)}
+            >
+              {isCollapsed ? <ChevronRight /> : <ChevronDown />}
+            </button>
           ) : (
-            <span className={cn("truncate", note.is_favorite && "text-yellow-400 drop-shadow-[0_0_6px_rgba(250,204,21,0.4)] font-semibold")}>
-              {note.is_favorite && <Star className="w-3.5 h-3.5 inline mr-1.5 fill-yellow-400 text-yellow-400" />}
-              {note.title || "Untitled"}
+            <span className="tree-leaf-dot" aria-hidden="true">
+              <FileText />
             </span>
           )}
-        </div>
-
-        <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition-opacity">
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn("h-6 w-6", note.is_favorite ? "text-yellow-400 hover:text-yellow-500" : "hover:text-yellow-400 hover:bg-yellow-400/10")}
-            onClick={(e) => { e.stopPropagation(); onToggleFavorite(note); }}
-            title={note.is_favorite ? "Remove favorite" : "Add to favorites"}
+          <button
+            type="button"
+            className="tree-link"
+            onClick={() => choose(n.id)}
           >
-            {note.is_favorite ? <StarOff className="w-3.5 h-3.5" /> : <Star className="w-3.5 h-3.5" />}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-6 w-6 hover:bg-background/80"
-            onClick={(e) => { e.stopPropagation(); onCreateChild(note.id); }}
-            title="Add sub-page"
-          >
-            <Plus className="w-3.5 h-3.5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-6 w-6 hover:bg-destructive/20 hover:text-destructive"
-            onClick={(e) => { e.stopPropagation(); onDelete(note.id); }}
-            title="Delete"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </Button>
-        </div>
-      </div>
-
-      {hasChildren && isExpanded && (
-        <div className="ml-0">
-          {note.children.map(child => (
-            <NoteTreeItem
-              key={child.id}
-              note={child}
-              level={level + 1}
-              onSelect={onSelect}
-              selectedId={selectedId}
-              onToggleExpand={onToggleExpand}
-              expandedIds={expandedIds}
-              onCreateChild={onCreateChild}
-              onDelete={onDelete}
-              onToggleFavorite={onToggleFavorite}
-              editingId={editingId}
-              onRename={onRename}
-              onCancelEdit={onCancelEdit}
+            <span>{title(n)}</span>
+            {n.is_favorite && <Star className="tree-star" />}
+          </button>
+          <div className="tree-row-actions">
+            <Action
+              label={"Add subpage to " + title(n)}
+              icon={Plus}
+              className="tree-row-add"
+              onClick={(e) => {
+                e.stopPropagation();
+                add({ parent_id: n.id, categories: n.categories });
+              }}
             />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-export const Notes = () => {
-  const { api } = useAuth();
-  const [notes, setNotes] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedNoteId, setSelectedNoteId] = useState(null);
-  const [expandedIds, setExpandedIds] = useState([]);
-  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
-  const [lightboxSrc, setLightboxSrc] = useState('');
-  const [editingId, setEditingId] = useState(null);
-  const [deleteDialogNoteId, setDeleteDialogNoteId] = useState(null);
-  const [isDeletingNote, setIsDeletingNote] = useState(false);
-
-  // Refs for Auto-save & Editor Context
-  // --------------------------------------------------------------------------
-  /**
-   * Ref-based Auto-save Pattern Explained:
-   * 
-   * The Tiptap editor fires a 'update' event very frequently. If we used React 
-   * state directly inside the event handler, we would either have stale closures 
-   * (if we don't include state in the dependency array) OR we would constantly 
-   * remove/re-add the event listener (if we do include state), causing performance issues.
-   * 
-   * To solve this:
-   * 1. We keep React state as the ultimate source of truth for the UI (`notes`, `selectedNoteId`).
-   * 2. We keep synchronized `useRef` copies of that state (`notesRef`, `selectedNoteIdRef`).
-   * 3. The `handleUpdate` event listener only reads from the *refs*. Since refs are mutable 
-   *    and persist across renders, the listener always sees the latest state without needing 
-   *    to be re-created and re-attached to the editor.
-   */
-  const saveTimeoutRef = useRef(null);
-  const titleSaveTimeoutRef = useRef(null);
-  const selectedNoteIdRef = useRef(selectedNoteId);
-  const saveContentRef = useRef(null);
-  const editorRef = useRef(null);
-  const notesRef = useRef(notes);
-  const noteDetailsCacheRef = useRef(new Map());
-
-  useEffect(() => { notesRef.current = notes; }, [notes]);
-
-  useEffect(() => { selectedNoteIdRef.current = selectedNoteId; }, [selectedNoteId]);
-
-  // Editor State
-  const editor = useEditor({
-    extensions: [
-      StarterKit.configure({
-        link: {
-          openOnClick: false,
-          HTMLAttributes: {
-            target: '_blank',
-            rel: 'noopener noreferrer',
-            class: 'text-primary underline cursor-pointer hover:text-primary/80',
-          },
-        },
-      }),
-      Image.configure({
-        inline: true,
-        HTMLAttributes: {
-          loading: 'lazy',
-          decoding: 'async',
-        },
-      }),
-      Youtube.configure({width: 450, height: 270, controls: true }),
-      Instagram.configure({ width: 280, height: 400 }),
-      Mention.configure({
-        HTMLAttributes: {
-          class: 'mention bg-primary/20 text-primary px-1.5 py-0.5 rounded-lg cursor-pointer font-medium hover:bg-primary/30 transition-colors',
-        },
-        suggestion: createSuggestion(({ query }) => {
-          const allNotes = notesRef.current || [];
-          const q = query.toLowerCase();
-          const matches = q
-            ? allNotes.filter(item => item.title?.toLowerCase().includes(q))
-            : [...allNotes];
-          // Add parent name for disambiguation
-          const enriched = matches.map(item => {
-            const parent = item.parent_id ? allNotes.find(n => n.id === item.parent_id) : null;
-            return { ...item, parentTitle: parent?.title || null };
-          });
-          if (query.length > 0) {
-            enriched.push({ id: 'new', title: query, isNew: true });
-          }
-          return enriched;
-        })
-      }),
-      Placeholder.configure({ placeholder: 'Start writing...' })
-    ],
-    content: '',
-    editorProps: {
-      attributes: {
-        class: 'prose prose-invert max-w-none w-full focus:outline-none min-h-[200px] py-4 px-4 text-base leading-relaxed break-words whitespace-pre-wrap [&_img]:max-h-[350px] [&_img]:w-auto [&_img]:rounded-2xl [&_img]:shadow-neu-sm [&_img]:cursor-zoom-in [&_img]:inline-block [&_img]:mr-2 [&_img]:mb-2 [&_img]:align-top'
-      },
-      handlePaste: (view, event) => {
-        const text = event.clipboardData?.getData('text/plain')?.trim();
-        if (!text) return false;
-
-        // YouTube detection
-        const ytMatch = text.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]+)/);
-        if (ytMatch) {
-          event.preventDefault();
-          const node = view.state.schema.nodes.youtube;
-          if (node) {
-            const tr = view.state.tr.replaceSelectionWith(
-              node.create({ src: text, width:450, height:270 })
-            );
-            view.dispatch(tr);
-            return true;
-          }
-        }
-
-        // Instagram detection
-        if (isInstagramUrl(text)) {
-          const result = getInstagramId(text);
-          if (result) {
-            event.preventDefault();
-            const node = view.state.schema.nodes.instagram;
-            if (node) {
-              const tr = view.state.tr.replaceSelectionWith(
-                node.create({ src: text, postId: result.id, isReel: result.isReel })
-              );
-              view.dispatch(tr);
-              return true;
-            }
-          }
-        }
-
-        // Image URL detection
-        if (/^https?:\/\/.+\.(jpg|jpeg|png|gif|webp|svg|bmp)(\?.*)?$/i.test(text)) {
-          event.preventDefault();
-          const node = view.state.schema.nodes.image;
-          if (node) {
-            const tr = view.state.tr.replaceSelectionWith(
-              node.create({ src: text })
-            );
-            view.dispatch(tr);
-            return true;
-          }
-        }
-
-        return false;
-      },
-      handleClick: (view, pos, event) => {
-        const link = event.target.closest('a');
-        if (link && link.href) {
-          event.preventDefault();
-          window.open(link.href, '_blank', 'noopener,noreferrer');
-          return true;
-        }
-        return false;
-      },
-      handleClickOn: (view, pos, node, nodePos, event, direct) => {
-        if (node && node.type && node.type.name === 'image') {
-          const fullSrc = (node.attrs.alt && node.attrs.alt.trim()) ? node.attrs.alt : node.attrs.src;
-          setLightboxSrc(fullSrc);
-          setIsLightboxOpen(true);
-          return true;
-        }
-        if (node && node.type && node.type.name === 'mention') {
-          const id = node.attrs.id;
-          if (id) {
-            window.dispatchEvent(new CustomEvent('open-note', { detail: { id } }));
-          }
-          return true;
-        }
-        return false;
-      },
-      createNoteHandler: async (title) => {
-        try {
-          const res = await api.post('/notes', {
-            title: title || 'Untitled',
-            content: '',
-            parent_id: selectedNoteIdRef.current
-          });
-          window.dispatchEvent(new CustomEvent('note-created', { detail: { note: res.data } }));
-          return res.data;
-        } catch (e) {
-          toast.error('Failed to create sub-page inline');
-          return null;
-        }
-      }
-    },
-    onUpdate: ({ editor }) => {
-      // Debounced save could go here
-    }
-  });
-
-  // Handle events from inline mentions
-  useEffect(() => {
-    const handleOpenNote = (e) => {
-      const id = e.detail.id;
-      const note = notesRef.current.find(n => n.id === id);
-      if (note) {
-        if (selectedNoteIdRef.current && editor) {
-          if (saveContentRef.current) saveContentRef.current(selectedNoteIdRef.current, editor.getHTML());
-        }
-        setSelectedNoteId(note.id);
-        if (note.parent_id) {
-          setExpandedIds(prev => prev.includes(note.parent_id) ? prev : [...prev, note.parent_id]);
-        }
-      }
-    };
-
-    const handleNoteCreated = (e) => {
-      const newNote = e.detail.note;
-      setNotes(prev => [...prev, newNote]);
-      if (newNote.parent_id) {
-        setExpandedIds(prev => prev.includes(newNote.parent_id) ? prev : [...prev, newNote.parent_id]);
-      }
-      toast.success('Sub-page inline created');
-    };
-
-    window.addEventListener('open-note', handleOpenNote);
-    window.addEventListener('note-created', handleNoteCreated);
-    return () => {
-      window.removeEventListener('open-note', handleOpenNote);
-      window.removeEventListener('note-created', handleNoteCreated);
-    };
-  }, [editor]);
-
-  // Direct API fetch (removed DataCacheContext to prevent content overwrite)
-  const fetchNotes = useCallback(async () => {
-    try {
-      const response = await api.get('/notes');
-      setNotes(response.data);
-    } catch {
-      toast.error('Failed to load notes');
-    } finally {
-      setLoading(false);
-    }
-  }, [api]);
-
-  useEffect(() => {
-    fetchNotes();
-  }, [fetchNotes]);
-
-  // Tree Building Logic
-  const noteTree = useMemo(() => {
-    const noteMap = {};
-    const rootNotes = [];
-
-    const sortNotes = (arr) => arr.sort((a, b) => {
-      if (a.is_favorite !== b.is_favorite) return a.is_favorite ? -1 : 1;
-      return new Date(b.updated_at) - new Date(a.updated_at);
-    });
-
-    // Pass 1: Initialize map
-    notes.forEach(note => {
-      noteMap[note.id] = { ...note, children: [] };
-    });
-
-    // Pass 2: Build tree
-    notes.forEach(note => {
-      if (note.parent_id && noteMap[note.parent_id]) {
-        noteMap[note.parent_id].children.push(noteMap[note.id]);
-      } else {
-        rootNotes.push(noteMap[note.id]);
-      }
-    });
-
-    // Sort children at every level
-    const sortTree = (nodes) => {
-      sortNotes(nodes);
-      nodes.forEach(n => { if (n.children.length) sortTree(n.children); });
-    };
-    sortTree(rootNotes);
-
-    return rootNotes;
-  }, [notes]);
-
-  // Selection Logic
-  const selectedNote = useMemo(() =>
-    notes.find(n => n.id === selectedNoteId),
-    [notes, selectedNoteId]);
-  const notePendingDelete = useMemo(() =>
-    notes.find(n => n.id === deleteDialogNoteId) || null,
-    [notes, deleteDialogNoteId]);
-
-  useEffect(() => {
-    if (editor && selectedNote && editor.getHTML() !== selectedNote.content) {
-      editor.commands.setContent(selectedNote.content);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedNoteId, editor]); // Only update when ID changes to avoid cursor jumps
-
-  // Actions
-  const handleSelectNote = (note) => {
-    if (selectedNoteId === note.id) return;
-    // Auto-save previous note if needed? (For now relying on manual Save or blur)
-    if (selectedNoteId && editor) {
-      handleSaveContent(selectedNoteId, editor.getHTML());
-    }
-    setSelectedNoteId(note.id);
-  };
-
-  const handleToggleExpand = (id) => {
-    setExpandedIds(prev => prev.includes(id)
-      ? prev.filter(i => i !== id)
-      : [...prev, id]
-    );
-  };
-
-  const handleCreateNote = async (parentId = null) => {
-    try {
-      const res = await api.post('/notes', {
-        title: 'Untitled',
-        content: '',
-        parent_id: parentId
-      });
-      setNotes(prev => [...prev, res.data]);
-      setEditingId(res.data.id);
-      if (parentId) {
-        setExpandedIds(prev => [...prev, parentId]);
-      }
-    } catch (e) {
-      toast.error('Failed to create page');
-    }
-  };
-
-  const handleRequestDeleteNote = (id) => {
-    setDeleteDialogNoteId(id);
-  };
-
-  const handleDeleteNote = async () => {
-    if (!deleteDialogNoteId) return;
-
-    setIsDeletingNote(true);
-    try {
-      await api.delete(`/notes/${deleteDialogNoteId}`);
-      setNotes(prev => prev.filter(n => n.id !== deleteDialogNoteId)); // Needs recursive filter if purely local, but fetch refresh is safer
-      if (selectedNoteId === deleteDialogNoteId) setSelectedNoteId(null);
-      if (editingId === deleteDialogNoteId) setEditingId(null);
-      setDeleteDialogNoteId(null);
-      fetchNotes(); // Refresh to clean up children
-      toast.success('Page deleted');
-    } catch (e) {
-      toast.error('Failed to delete page');
-    } finally {
-      setIsDeletingNote(false);
-    }
-  };
-
-  const handleSaveContent = useCallback(async (id, content) => {
-    // If id is not passed, use current selected
-    const targetId = id || selectedNoteId;
-    if (!targetId) return;
-
-    // Optimistic update
-    setNotes(prev => prev.map(n => n.id === targetId ? { ...n, content } : n));
-
-    try {
-      await api.put(`/notes/${targetId}`, { content });
-    } catch {
-      toast.error("Failed to save changes. Check connection.");
-    }
-  }, [api, selectedNoteId]);
-
-  // Keep ref up to date
-  useEffect(() => { saveContentRef.current = handleSaveContent; }, [handleSaveContent]); // Dependent on notes
-
-  // Auto-save Listener
-  useEffect(() => {
-    if (!editor) return;
-
-    const handleUpdate = () => {
-      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-
-      saveTimeoutRef.current = setTimeout(() => {
-        const id = selectedNoteIdRef.current;
-        const fn = saveContentRef.current;
-        if (id && fn) {
-          fn(id, editor.getHTML());
-        }
-      }, 1000); // 1s delay
-    };
-
-    editor.on('update', handleUpdate);
-    return () => editor.off('update', handleUpdate);
-  }, [editor]);
-
-  const handleTitleChange = async (newTitle) => {
-    if (!selectedNoteId) return;
-    setNotes(prev => prev.map(n => n.id === selectedNoteId ? { ...n, title: newTitle } : n));
-    try {
-      await api.put(`/notes/${selectedNoteId}`, { title: newTitle });
-    } catch {
-      toast.error('Failed to save the page title');
-    }
-  };
-
-  const handleInlineRename = async (id, newTitle) => {
-    const title = newTitle.trim() || 'Untitled';
-    setEditingId(null);
-    setNotes(prev => prev.map(n => n.id === id ? { ...n, title } : n));
-    try {
-      await api.put(`/notes/${id}`, { title });
-    } catch {
-      toast.error('Failed to rename the page');
-    }
-  };
-
-  const handleToggleFavorite = async (note) => {
-    const newVal = !note.is_favorite;
-    setNotes(prev => prev.map(n => n.id === note.id ? { ...n, is_favorite: newVal } : n));
-    try {
-      api.put(`/notes/${note.id}`, { is_favorite: newVal });
-    } catch (e) { }
-  };
-
-  const handleBack = () => {
-    if (selectedNoteId && editor) {
-      handleSaveContent(selectedNoteId, editor.getHTML());
-    }
-    setSelectedNoteId(null);
-  };
-
-  if (loading) return (
-    <div className="h-[calc(100vh-2rem)] flex flex-col animate-in fade-in duration-300">
-      <div className="flex-1 rounded-t-xl overflow-hidden bg-card/10 backdrop-blur-sm shadow-neu">
-        <div className="h-full flex flex-col bg-background">
-          {/* Header Skeleton */}
-          <div className="px-6 py-5 flex items-center justify-between">
-            <div className="h-6 w-28 rounded-lg bg-primary/10 animate-pulse" />
-            <div className="h-8 w-24 rounded-xl bg-primary/10 animate-pulse" />
+            <Action
+              label={"Delete " + title(n)}
+              icon={Trash2}
+              className="tree-row-delete"
+              onClick={(e) => {
+                e.stopPropagation();
+                setPendingDelete(n);
+                ask("Delete note");
+              }}
+            />
           </div>
-          <div className="mx-0 h-px bg-gradient-to-r from-transparent via-muted-foreground/15 to-transparent" />
-          {/* Note List Skeleton */}
-          <div className="p-3 space-y-1">
-            {[0, 1, 2, 3, 4].map(i => (
-              <div key={i} className="flex items-center gap-2 py-2.5 px-3 rounded-2xl" style={{ animationDelay: `${i * 80}ms` }}>
-                <div className="w-4 h-4 rounded-md bg-primary/10 animate-pulse invisible" />
-                <div className="w-4 h-4 rounded-md bg-primary/10 animate-pulse" />
-                <div className="h-4 rounded-lg bg-primary/10 animate-pulse" style={{ width: `${35 + i * 12}%` }} />
-                <div className="ml-auto flex gap-1 opacity-50">
-                  <div className="w-6 h-6 rounded-lg bg-primary/5 animate-pulse" />
-                  <div className="w-6 h-6 rounded-lg bg-primary/5 animate-pulse" />
-                </div>
+        </div>
+        {kids.length > 0 && !isCollapsed && (
+          <div className="tree-children">
+            {kids.map((child) => renderTreeBranch(child, depth + 1, nextSeen))}
+          </div>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div
+      className={
+        "notebook " +
+        (note ? "is-open " : "is-browse ") +
+        (treeOpen ? "nav-open " : "") +
+        (collapsed ? "collapsed " : "") +
+        (focus ? "expanded" : "")
+      }
+    >
+      {window.location.hash.startsWith("#clip=") && (
+        <Clipper add={add} books={books} />
+      )}
+      {!note ? (
+        <section className="library-browse">
+          <header className="library-browse-head">
+            <div className="library-title-group">
+              <h1>{label}</h1>
+              <span className="library-count">{visible.length}</span>
+            </div>
+            <label className="find library-find">
+              <Search />
+              <input
+                ref={search}
+                placeholder="Search notes..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {query ? (
+                <Action
+                  label="Clear search"
+                  icon={X}
+                  onClick={() => setQuery("")}
+                />
+              ) : (
+                <kbd>Ctrl K</kbd>
+              )}
+            </label>
+            <div className="library-controls">
+              <div
+                className="view-switch"
+                role="group"
+                aria-label="Notes layout"
+              >
+                <button
+                  type="button"
+                  aria-label="Grid view"
+                  aria-pressed={view === "grid"}
+                  onClick={() => changeView("grid")}
+                >
+                  <LayoutGrid />
+                </button>
+                <button
+                  type="button"
+                  aria-label="List view"
+                  aria-pressed={view === "list"}
+                  onClick={() => changeView("list")}
+                >
+                  <List />
+                </button>
               </div>
+              <Options label="Sort notes" icon={ArrowDownWideNarrow}>
+                {["Last edited", "Oldest", "Title"].map((s) => (
+                  <DropdownMenuItem key={s} onSelect={() => setSort(s)}>
+                    {s}
+                    {s === sort && <Check />}
+                  </DropdownMenuItem>
+                ))}
+              </Options>
+              <SyncControl />
+              <button
+                type="button"
+                className="new-notebook-btn"
+                onClick={() => ask("New notebook")}
+              >
+                <FolderPlus />
+                <span>New notebook</span>
+              </button>
+              <button
+                type="button"
+                className="new-note library-add-btn"
+                onClick={() => add()}
+              >
+                <Plus />
+                <span>New note</span>
+              </button>
+            </div>
+          </header>
+
+          <div className="library-filters" role="navigation" aria-label="Filter notes">
+            <button
+              type="button"
+              className={"filter-pill" + (filter === "All notes" ? " chosen" : "")}
+              onClick={() => browse("All notes")}
+            >
+              <FileText />
+              <span>All notes</span>
+              <small>{notes.length}</small>
+            </button>
+            <button
+              type="button"
+              className={"filter-pill" + (filter === "Favorites" ? " chosen" : "")}
+              onClick={() => browse("Favorites")}
+            >
+              <Star />
+              <span>Favorites</span>
+              <small>{favorites}</small>
+            </button>
+            <button
+              type="button"
+              className={"filter-pill" + (filter === "Recent" ? " chosen" : "")}
+              onClick={() => browse("Recent")}
+            >
+              <Clock3 />
+              <span>Recent</span>
+            </button>
+            {books.map((b) => (
+              <button
+                type="button"
+                key={b}
+                className={
+                  "filter-pill" + (filter === "book:" + b ? " chosen" : "")
+                }
+                onClick={() => browse("book:" + b)}
+              >
+                <i style={{ background: palette.get(b) }} />
+                <span>{b}</span>
+                <small>{counts.get(b)}</small>
+              </button>
+            ))}
+            {tags.map((t) => (
+              <button
+                type="button"
+                key={t}
+                className={
+                  "filter-pill" + (filter === "#" + t ? " chosen" : "")
+                }
+                onClick={() => browse("#" + t)}
+              >
+                <b>#</b>
+                <span>{t}</span>
+              </button>
             ))}
           </div>
-        </div>
-      </div>
-    </div>
-  );
 
-  return (
-    <div className="h-[calc(100dvh-6rem)] md:h-[calc(100vh-2rem)] flex flex-col" data-testid="notes-page">
-      <AnimatePresence>
-        {isLightboxOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 backdrop-blur-sm p-4 sm:p-8"
-            onClick={() => setIsLightboxOpen(false)}
-          >
-            <Button variant="ghost" size="icon" className="absolute top-4 right-4 text-muted-foreground hover:text-foreground" onClick={() => setIsLightboxOpen(false)}>
-              <X className="w-8 h-8" />
-            </Button>
-            <motion.img
-              src={lightboxSrc}
-              alt="Preview"
-              className="max-w-full max-h-full rounded-2xl shadow-neu object-contain outline-none"
-              initial={{ scale: 0.9 }}
-              animate={{ scale: 1 }}
-              onClick={(e) => e.stopPropagation()}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Main Layout */}
-      <div className="flex-1 rounded-t-xl overflow-hidden bg-card/10 backdrop-blur-sm shadow-neu">
-        {selectedNote ? (
-          <div className="h-full flex flex-col bg-background">
-            {/* Toolbar Area */}
-            <div className="z-10">
-              <EditorToolbar editor={editor} onBack={handleBack} />
-            </div>
-
-            <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain" style={{ WebkitOverflowScrolling: 'touch' }}>
-              <div className="p-2 px-5 md:p-4 md:pl-8 w-full">
-                {/* Title Input */}
-                <input
-                  value={selectedNote.title}
-                  onChange={(e) => handleTitleChange(e.target.value)}
-                  className="text-3xl font-bold bg-transparent border-none focus:outline-none w-full placeholder:text-muted-foreground/20 text-foreground mt-2 mb-2 tracking-tight"
-                  placeholder="Untitled"
-                />
-
-                {/* Content */}
-                <div className="min-h-[380px]" onClick={() => editor?.chain().focus().run()}>
-                  <EditorContent editor={editor} className="prose prose-stone dark:prose-invert max-w-none leading-normal" />
+          <div className={"library-items " + view} key={filter + query + view}>
+            {visible.map((n) => {
+              const d = new Date(n.updated_at);
+              const parentNote = n.parent_id ? noteById.get(n.parent_id) : null;
+              return (
+                <button
+                  type="button"
+                  className={"entry " + view}
+                  key={n.id}
+                  onClick={() => choose(n.id)}
+                >
+                  <strong>
+                    {n.parent_id && <CornerDownRight />}
+                    <span>{title(n)}</span>
+                    {n.is_favorite && <Star />}
+                  </strong>
+                  <p>{previews.current.get(n.id)?.text || "Empty note"}</p>
+                  <footer>
+                    <span className="entry-date">
+                      {isToday(d)
+                        ? format(d, "h:mm a")
+                        : isYesterday(d)
+                          ? "Yesterday"
+                          : format(d, "MMM d")}
+                    </span>
+                    <span className="entry-book">
+                      <i style={{ background: palette.get(book(n)) }} />
+                      {book(n)}
+                    </span>
+                    {parentNote && (
+                      <span className="entry-parent">
+                        in {title(parentNote)}
+                      </span>
+                    )}
+                    {n.tags?.slice(0, 2).map((t) => (
+                      <span className="entry-tag" key={t}>
+                        #{t}
+                      </span>
+                    ))}
+                  </footer>
+                </button>
+              );
+            })}
+            {!visible.length && (
+              <div className="empty library-empty">
+                <FileText />
+                <span>No notes found</span>
+                <div className="actions">
+                  {filter !== "All notes" || query ? (
+                    <button type="button" onClick={() => browse("All notes")}>
+                      Show all notes
+                    </button>
+                  ) : null}
+                  <button type="button" onClick={() => add()}>
+                    New note
+                  </button>
                 </div>
               </div>
-            </div>
-
-            {/* Footer Meta — pinned to bottom */}
-            <div className="px-6 py-2 text-xs text-muted-foreground/60 shrink-0">
-              Last updated: {format(new Date(selectedNote.updated_at), 'MMM d, h:mm a')}
-            </div>
+            )}
           </div>
-        ) : (
-          <div className="h-full flex flex-col bg-background">
-            {/* Homepage Header */}
-            <div className="px-6 py-5 flex items-center justify-between">
-              <h1 className="text-xl font-bold text-foreground tracking-tight">My Notes</h1>
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => handleCreateNote()}>
-                <Plus className="w-4 h-4" /> New Page
-              </Button>
-            </div>
-            <div className="mx-0 h-px bg-gradient-to-r from-transparent via-muted-foreground/15 to-transparent" />
-
-            <ScrollArea className="flex-1">
-              <div className="p-3 space-y-0.5">
-                {noteTree.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-16 text-muted-foreground/50">
-                    <div className="w-12 h-12 bg-muted/20 rounded-full flex items-center justify-center mb-4">
-                      <FileText className="w-6 h-6 text-muted-foreground/50" />
-                    </div>
-                    <h2 className="text-lg font-medium text-foreground mb-1">No pages yet</h2>
-                    <p className="max-w-xs text-sm mb-4">Create your first page to get started.</p>
-                    <Button variant="outline" size="sm" onClick={() => handleCreateNote()}>
-                      <Plus className="w-4 h-4 mr-2" /> New Page
-                    </Button>
-                  </div>
-                ) : (
-                  noteTree.map(note => (
-                    <NoteTreeItem
-                      key={note.id}
-                      note={note}
-                      level={0}
-                      selectedId={selectedNoteId}
-                      onSelect={handleSelectNote}
-                      onToggleExpand={handleToggleExpand}
-                      expandedIds={expandedIds}
-                      onCreateChild={handleCreateNote}
-                      onDelete={handleRequestDeleteNote}
-                      onToggleFavorite={handleToggleFavorite}
-                      editingId={editingId}
-                      onRename={handleInlineRename}
-                      onCancelEdit={() => setEditingId(null)}
-                    />
-                  ))
-                )}
+        </section>
+      ) : (
+        <>
+          {treeOpen && (
+            <button
+              className="veil"
+              aria-label="Close tree sidebar"
+              onClick={() => setTreeOpen(false)}
+            />
+          )}
+          <aside className="note-tree" aria-label="Notebooks tree">
+            <div className="brand">
+              <span>Notebooks</span>
+              <div className="tree-head-actions">
+                <Action
+                  label="New notebook"
+                  icon={FolderPlus}
+                  onClick={() => ask("New notebook")}
+                />
+                <Action
+                  label="New note"
+                  icon={Plus}
+                  onClick={() =>
+                    add({
+                      categories: note ? note.categories : ["General"],
+                    })
+                  }
+                />
+                <Action
+                  label="Collapse sidebar"
+                  icon={PanelLeft}
+                  onClick={() => {
+                    collapse(true);
+                    setTreeOpen(false);
+                  }}
+                />
               </div>
-            </ScrollArea>
-          </div>
-        )}
-      </div>
+            </div>
+            <label className="find tree-find">
+              <Search />
+              <input
+                ref={treeSearch}
+                placeholder="Filter tree..."
+                value={treeQuery}
+                onChange={(e) => setTreeQuery(e.target.value)}
+              />
+              {treeQuery && (
+                <Action
+                  label="Clear filter"
+                  icon={X}
+                  onClick={() => setTreeQuery("")}
+                />
+              )}
+            </label>
+            <nav className="tree-scroll">
+              {favNotes.length > 0 && (
+                <div className="tree-section">
+                  <button
+                    type="button"
+                    className="tree-group-head"
+                    onClick={() => setFavOpen((v) => !v)}
+                  >
+                    {favOpen ? <ChevronDown /> : <ChevronRight />}
+                    <Star className="tree-fav-icon" />
+                    <span>Favorites</span>
+                    <small>{favNotes.length}</small>
+                  </button>
+                  {favOpen && (
+                    <div className="tree-group-body">
+                      {favNotes.map((n) => (
+                        <div
+                          key={"fav-" + n.id}
+                          className={
+                            "tree-row" + (note.id === n.id ? " chosen" : "")
+                          }
+                          style={{ paddingLeft: "22px" }}
+                        >
+                          <span className="tree-leaf-dot" aria-hidden="true">
+                            <FileText />
+                          </span>
+                          <button
+                            type="button"
+                            className="tree-link"
+                            onClick={() => choose(n.id)}
+                          >
+                            <span>{title(n)}</span>
+                          </button>
+                          <div className="tree-row-actions">
+                            <Action
+                              label={"Delete " + title(n)}
+                              icon={Trash2}
+                              className="tree-row-delete"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPendingDelete(n);
+                                ask("Delete note");
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
+              <div className="tree-section">
+                <div className="tree-label">
+                  <span>Notebooks</span>
+                </div>
+                {books.map((b) => {
+                  const bookNotes = treeNotes.filter((n) => book(n) === b);
+                  if (treeTerm && !bookNotes.length) return null;
+                  const bookIds = new Set(bookNotes.map((n) => n.id));
+                  const roots = bookNotes.filter(
+                    (n) => !n.parent_id || !bookIds.has(n.parent_id),
+                  );
+                  const isCollapsed = collapsedBooks.has(b) && !treeTerm;
+                  return (
+                    <div className="tree-folder" key={b}>
+                      <div className="tree-folder-row">
+                        <button
+                          type="button"
+                          className="tree-folder-btn"
+                          onClick={() => toggleBook(b)}
+                        >
+                          {isCollapsed ? <ChevronRight /> : <ChevronDown />}
+                          <i style={{ background: palette.get(b) }} />
+                          <span>{b}</span>
+                          <small>{bookNotes.length}</small>
+                        </button>
+                        <Action
+                          label={"New note in " + b}
+                          icon={Plus}
+                          className="tree-row-add"
+                          onClick={() => add({ categories: [b] })}
+                        />
+                      </div>
+                      {!isCollapsed && (
+                        <div className="tree-children">
+                          {roots.map((r) => renderTreeBranch(r, 0))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {tags.length > 0 && (
+                <div className="tree-section">
+                  <div className="tree-label">
+                    <span>Tags</span>
+                  </div>
+                  <div className="tree-tags">
+                    {tags.map((t) => (
+                      <button
+                        type="button"
+                        key={t}
+                        className="tree-tag-chip"
+                        onClick={() => browse("#" + t)}
+                      >
+                        #{t}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </nav>
+          </aside>
+          <main>
+            <header className="note-bar">
+              <Action
+                label="Open sidebar"
+                icon={Menu}
+                className="show-nav"
+                onClick={() => {
+                  collapse(false);
+                  setTreeOpen(true);
+                }}
+              />
+              <button
+                type="button"
+                className="back-list"
+                aria-label="All notes"
+                onClick={closeNote}
+              >
+                <ArrowLeft />
+                <span>All notes</span>
+              </button>
+              <button
+                className="crumb"
+                onClick={() => browse("book:" + book(note))}
+              >
+                <Notebook />
+                {book(note)}
+              </button>
+              <ChevronRight />
+              <span className="trail">{title(note)}</span>
+              <span className="status" title="Saved on this device">
+                {!status && <Check />}
+                {status || "Saved"}
+              </span>
+              <SyncControl />
+              <Action
+                label={note.is_favorite ? "Remove favorite" : "Add favorite"}
+                icon={Star}
+                style={
+                  note.is_favorite ? { fill: "#ffc458", color: "#e9a328" } : {}
+                }
+                onClick={() => edit({ is_favorite: !note.is_favorite })}
+              />
+              <Action
+                label={focus ? "Exit focus mode" : "Focus mode"}
+                className="focus-toggle"
+                icon={focus ? Minimize2 : Maximize2}
+                onClick={() => expand(!focus)}
+              />
+              <Options label="Note options">
+              <DropdownMenuItem
+                onSelect={() =>
+                  add({
+                    title: "Meeting notes",
+                    categories: note.categories,
+                    content:
+                      "<h2>Agenda</h2><p></p><h2>Decisions</h2><p></p><h2>Action items</h2><ul data-type='taskList'><li data-type='taskItem' data-checked='false'><p>Follow up</p></li></ul>",
+                  })
+                }
+              >
+                <FileText />
+                New meeting note
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() =>
+                  add({
+                    title: "Project brief",
+                    categories: note.categories,
+                    content:
+                      "<h2>Goal</h2><p></p><h2>Milestones</h2><p></p><h2>Resources</h2><p></p>",
+                  })
+                }
+              >
+                <FileText />
+                New project brief
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => ask("Move to notebook", book(note))}
+              >
+                <Notebook />
+                Move to notebook
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => edit({ has_cover: !note.has_cover })}
+              >
+                <Image />
+                {note.has_cover ? "Remove cover" : "Add cover"}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() =>
+                  add({ parent_id: note.id, categories: note.categories })
+                }
+              >
+                <CornerDownRight />
+                New subpage
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() =>
+                  add({
+                    title: title(note) + " (copy)",
+                    content: note.content,
+                    has_cover: note.has_cover,
+                    categories: note.categories,
+                    tags: note.tags,
+                  })
+                }
+              >
+                <Copy />
+                Duplicate
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={async () => {
+                  try {
+                    setPast(await history(note.id));
+                    ask("Note history");
+                  } catch {
+                    ask("History unavailable");
+                  }
+                }}
+              >
+                <Clock3 />
+                Note history
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="delete-item"
+                onSelect={() => {
+                  setPendingDelete(note);
+                  ask("Delete note");
+                }}
+              >
+                <Trash2 />
+                Delete note
+              </DropdownMenuItem>
+            </Options>
+          </header>
+          <div key={note.id + ":" + externalRevision} className="sheet">
+            {note.has_cover && <div className="cover" />}
+            <article>
+              {note.has_cover && (
+                <div className="emblem">{emblems.get(book(note)) || "📝"}</div>
+              )}
+              <input
+                ref={titleInput}
+                className="page-name"
+                aria-label="Note title"
+                value={note.title}
+                placeholder="Untitled"
+                onChange={(e) => edit({ title: e.target.value })}
+              />
+              <div className="metadata">
+                <CalendarDays />
+                {format(new Date(note.updated_at), "MMM d, yyyy")}
+                <em />
+                <button onClick={() => ask("Move to notebook", book(note))}>
+                  <Notebook />
+                  {book(note)}
+                  <ChevronDown />
+                </button>
+                <em />
+                <Tags />
+                {note.tags?.map((t) => (
+                  <button
+                    className="chip"
+                    key={t}
+                    title={"Remove " + t}
+                    onClick={() =>
+                      edit({ tags: note.tags.filter((v) => v !== t) })
+                    }
+                  >
+                    {t}
+                  </button>
+                ))}
+                <Action
+                  icon={Plus}
+                  label="Add tag"
+                  onClick={() => ask("Add tag")}
+                />
+              </div>
+              {parent && (
+                <button className="related" onClick={() => openNote(parent.id)}>
+                  Parent page · {title(parent)}
+                </button>
+              )}
+              <NoteEditor
+                note={note}
+                notes={notes}
+                change={edit}
+                openNote={openNote}
+                createChild={(name) =>
+                  add(
+                    {
+                      title: name,
+                      parent_id: note.id,
+                      categories: note.categories,
+                    },
+                    true,
+                  )
+                }
+              />
+              {notes
+                .filter(
+                  (n) =>
+                    n.id !== note.id &&
+                    n.content?.includes('data-id="' + note.id + '"'),
+                )
+                .map((n) => (
+                  <button
+                    className="related"
+                    key={"ref-" + n.id}
+                    onClick={() => openNote(n.id)}
+                  >
+                    Linked from · {title(n)}
+                  </button>
+                ))}
+              {children.map((child) => (
+                <button
+                  key={child.id}
+                  className="related"
+                  onClick={() => openNote(child.id)}
+                >
+                  ↳ {title(child)}
+                </button>
+              ))}
+            </article>
+          </div>
+        </main>
+        </>
+      )}
       <Dialog
-        open={Boolean(deleteDialogNoteId)}
-        onOpenChange={(open) => {
-          if (!open && !isDeletingNote) {
-            setDeleteDialogNoteId(null);
+        open={!!dialog}
+        onOpenChange={(v) => {
+          if (!v) {
+            setDialog("");
+            setPendingDelete(null);
           }
         }}
       >
-        <DialogContent className="sm:max-w-[420px]">
+        <DialogContent className="note-popup">
           <DialogHeader>
-            <DialogTitle>Delete Page</DialogTitle>
+            <DialogTitle>{dialog}</DialogTitle>
             <DialogDescription>
-              {notePendingDelete?.title
-                ? `Delete "${notePendingDelete.title}" and make the sub-page parent?`
-                : 'Delete this page and make the sub-page parent?'}
+              {dialog === "Note history"
+                ? "Up to ten earlier versions on this device. Open a copy to keep your current note unchanged."
+                : dialog === "History unavailable"
+                  ? "Check that browser storage is enabled."
+                  : dialog === "Delete note"
+                    ? "Permanently delete “" +
+                      title(pendingDelete || note) +
+                      "”? Subpages will be kept."
+                    : dialog === "New notebook"
+                      ? "Create a notebook with its first blank note."
+                      : "Update “" + title(note) + "”."}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setDeleteDialogNoteId(null)}
-              disabled={isDeletingNote}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={handleDeleteNote}
-              disabled={isDeletingNote}
-            >
-              {isDeletingNote ? 'Deleting...' : 'Delete Page'}
-            </Button>
-          </DialogFooter>
+          {dialog === "Note history" ? (
+            <>
+              {!past.length && <p>No previous edits on this device.</p>}
+              {past.map((item) => (
+                <button
+                  className="text-left rounded-lg p-2 hover:bg-[var(--hover)]"
+                  key={item.updated_at}
+                  onClick={async () => {
+                    if (
+                      await add({
+                        title: title(item) + " (recovered)",
+                        content: item.content || "",
+                        categories: item.categories,
+                        tags: item.tags,
+                        has_cover: item.has_cover,
+                      })
+                    )
+                      setDialog("");
+                  }}
+                >
+                  <strong>{title(item)}</strong> ·{" "}
+                  {new Date(item.updated_at).toLocaleString()}
+                  <div className="line-clamp-2">
+                    {preview(item.content || "")}
+                  </div>
+                </button>
+              ))}
+            </>
+          ) : (
+            dialog !== "History unavailable" && (
+              <form onSubmit={submit}>
+                {dialog !== "Delete note" && (
+                  <>
+                    <input
+                      required
+                      autoFocus
+                      aria-label={dialog}
+                      placeholder={
+                        dialog === "Add tag" ? "Tag name" : "Notebook name"
+                      }
+                      list="choices"
+                      value={value}
+                      onChange={(e) => setValue(e.target.value)}
+                    />
+                    <datalist id="choices">
+                      {(dialog === "Add tag" ? tags : books).map((b) => (
+                        <option key={b}>{b}</option>
+                      ))}
+                    </datalist>
+                  </>
+                )}
+                <button
+                  className={
+                    dialog === "Delete note"
+                      ? "new-note delete-confirm"
+                      : "new-note"
+                  }
+                >
+                  {dialog === "Delete note" ? "Delete" : "Save"}
+                </button>
+              </form>
+            )
+          )}
         </DialogContent>
       </Dialog>
     </div>
   );
-};
+}

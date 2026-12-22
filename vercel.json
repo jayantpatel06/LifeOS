@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "cd frontend && npm ci --legacy-peer-deps && PUBLIC_URL=/ npm run build",
+  "outputDirectory": "frontend/build",
+  "rewrites": [
+    {
+      "source": "/health",
+      "destination": "/api/health"
+    },
+    {
+      "source": "/((?!api/|static/|service-worker[.]js$|icon[.]svg$|manifest\\.json$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|image\\.png$|logo.*\\.png$).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

@@ -1,31 +1,18 @@
-import { Node, mergeAttributes } from '@tiptap/core';
+import { Node, mergeAttributes } from "@tiptap/core";
+import { parseInstagramUrl } from "./embeds";
 
-// Extract Instagram post/reel ID from URL
-const getInstagramId = (url) => {
-  const patterns = [
-    /instagram\.com\/(?:[^/]+\/)?p\/([^/?#&]+)/,
-    /instagram\.com\/(?:[^/]+\/)?reel\/([^/?#&]+)/,
-    /instagram\.com\/(?:[^/]+\/)?reels\/([^/?#&]+)/,
-  ];
+const SAFE_ID = /^[\w-]+$/;
 
-  for (const pattern of patterns) {
-    const match = url.match(pattern);
-    if (match) {
-      return { id: match[1], isReel: url.includes('/reel') || url.includes('/reels') };
-    }
-  }
-  return null;
-};
-
-// Check if URL is an Instagram URL
-const isInstagramUrl = (url) => {
-  return /instagram\.com\/(?:[^/]+\/)?(p|reel|reels)\//.test(url);
-};
+function buildInstagramEmbedUrl(postId, isReel) {
+  if (!postId || !SAFE_ID.test(postId)) return null;
+  const segment = isReel ? "reel" : "p";
+  return `https://www.instagram.com/${segment}/${postId}/embed/`;
+}
 
 const Instagram = Node.create({
-  name: 'instagram',
+  name: "instagram",
 
-  group: 'inline',
+  group: "inline",
 
   inline: true,
 
@@ -50,11 +37,11 @@ const Instagram = Node.create({
   parseHTML() {
     return [
       {
-        tag: 'span[data-instagram-embed]',
+        tag: "span[data-instagram-embed]",
         getAttrs: (element) => ({
-          src: element.getAttribute('data-src'),
-          postId: element.getAttribute('data-post-id'),
-          isReel: element.getAttribute('data-is-reel') === 'true',
+          src: element.getAttribute("data-src"),
+          postId: element.getAttribute("data-post-id"),
+          isReel: element.getAttribute("data-is-reel") === "true",
         }),
       },
     ];
@@ -62,28 +49,31 @@ const Instagram = Node.create({
 
   renderHTML({ HTMLAttributes }) {
     const { src, postId, isReel, ...rest } = HTMLAttributes;
-    const embedUrl = `https://www.instagram.com/p/${postId}/embed/`;
+    const embedUrl = buildInstagramEmbedUrl(postId, isReel);
 
     return [
-      'span',
+      "span",
       mergeAttributes(this.options.HTMLAttributes, rest, {
-        'data-instagram-embed': '',
-        'data-src': src,
-        'data-post-id': postId,
-        'data-is-reel': isReel,
-        'class': 'instagram-embed',
+        "data-instagram-embed": "",
+        "data-src": src,
+        "data-post-id": postId,
+        "data-is-reel": isReel,
+        class: "instagram-embed",
       }),
       [
-        'iframe',
+        "iframe",
         {
-          src: embedUrl,
+          ...(embedUrl ? { src: embedUrl } : {}),
           width: this.options.width,
           height: this.options.height,
-          frameborder: '0',
-          scrolling: 'no',
-          allowtransparency: 'true',
-          allowfullscreen: 'true',
-          class: 'rounded-xl shadow-neu-sm bg-muted/10'
+          frameborder: "0",
+          scrolling: "no",
+          loading: "lazy",
+          title: isReel ? "Instagram reel" : "Instagram post",
+          referrerpolicy: "strict-origin-when-cross-origin",
+          allowtransparency: "true",
+          allowfullscreen: "true",
+          class: "rounded-xl bg-muted/10",
         },
       ],
     ];
@@ -91,22 +81,25 @@ const Instagram = Node.create({
 
   addNodeView() {
     return ({ node }) => {
-      const { postId } = node.attrs;
-      const embedUrl = `https://www.instagram.com/p/${postId}/embed/`;
+      const { postId, isReel } = node.attrs;
+      const embedUrl = buildInstagramEmbedUrl(postId, isReel);
 
-      const wrapper = document.createElement('span');
-      wrapper.classList.add('instagram-embed');
-      wrapper.setAttribute('data-instagram-embed', '');
-      wrapper.contentEditable = 'false';
+      const wrapper = document.createElement("span");
+      wrapper.classList.add("instagram-embed");
+      wrapper.setAttribute("data-instagram-embed", "");
+      wrapper.contentEditable = "false";
 
-      const iframe = document.createElement('iframe');
-      iframe.src = embedUrl;
+      const iframe = document.createElement("iframe");
+      if (embedUrl) iframe.src = embedUrl;
       iframe.width = String(this.options.width);
       iframe.height = String(this.options.height);
-      iframe.frameBorder = '0';
-      iframe.scrolling = 'no';
+      iframe.frameBorder = "0";
+      iframe.scrolling = "no";
+      iframe.loading = "lazy";
+      iframe.title = isReel ? "Instagram reel" : "Instagram post";
+      iframe.referrerPolicy = "strict-origin-when-cross-origin";
       iframe.allowFullscreen = true;
-      iframe.classList.add('rounded-xl', 'shadow-neu-sm', 'bg-muted/10');
+      iframe.classList.add("rounded-xl", "bg-muted/10");
 
       wrapper.appendChild(iframe);
 
@@ -119,24 +112,24 @@ const Instagram = Node.create({
 
   addCommands() {
     return {
-      setInstagramPost: (options) => ({ commands }) => {
-        const result = getInstagramId(options.src);
-        if (!result) {
-          return false;
-        }
+      setInstagramPost:
+        (options) =>
+        ({ commands }) => {
+          const parsed = parseInstagramUrl(options.src);
+          if (!parsed) return false;
 
-        return commands.insertContent({
-          type: this.name,
-          attrs: {
-            src: options.src,
-            postId: result.id,
-            isReel: result.isReel,
-          },
-        });
-      },
+          return commands.insertContent({
+            type: this.name,
+            attrs: {
+              src: options.src,
+              postId: parsed.id,
+              isReel: parsed.isReel,
+            },
+          });
+        },
     };
   },
 });
 
 export default Instagram;
-export { isInstagramUrl, getInstagramId };
+export { parseInstagramUrl };

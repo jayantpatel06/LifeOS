@@ -1,212 +1,130 @@
-import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import axios from 'axios';
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import axios from "axios";
 
 const AuthContext = createContext(null);
 
-const API = process.env.REACT_APP_BACKEND_URL
-  ? `${process.env.REACT_APP_BACKEND_URL}/api`
-  : '/api';
-const HEALTHCHECK_URL = process.env.REACT_APP_BACKEND_URL
-  ? `${process.env.REACT_APP_BACKEND_URL}/health`
-  : '/health';
+const API = "/api";
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
-    try {
-      const storedUser = localStorage.getItem('lifeos_user');
-      return storedUser ? JSON.parse(storedUser) : null;
-    } catch {
-      return null;
+function readSession() {
+  const token = localStorage.getItem("lifeos_token");
+  try {
+    return { token, user: JSON.parse(localStorage.getItem("lifeos_user")) };
+  } catch {
+    return { token, user: null };
+  }
+}
+
+function persist({ access_token: token, user }) {
+  if (!token || !user?.id) throw Error("Sync service unavailable");
+  localStorage.setItem("lifeos_user", JSON.stringify(user));
+  localStorage.setItem("lifeos_token", token);
+  return { token, user };
+}
+
+export function AuthProvider({ children }) {
+  const [{ token, user }, setSession] = useState(readSession);
+  useEffect(() => {
+    function changed(event) {
+      if (
+        event.key === null ||
+        event.key === "lifeos_token" ||
+        event.key === "lifeos_user"
+      )
+        setSession(readSession());
     }
-  });
-  const [token, setToken] = useState(() => localStorage.getItem('lifeos_token'));
-  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('lifeos_token') && !localStorage.getItem('lifeos_user')));
-  const [backendStatus, setBackendStatus] = useState('idle');
-  const backendStatusRef = useRef('idle');
-  const warmupPromiseRef = useRef(null);
-
-  // Create stable API instance
-  const [api] = useState(() => axios.create({
-    baseURL: API,
-    headers: token ? { Authorization: `Bearer ${token}` } : {}
-  }));
-
-  const applyTokenToApi = useCallback((nextToken) => {
-    if (nextToken) {
-      api.defaults.headers.Authorization = `Bearer ${nextToken}`;
-    } else {
-      delete api.defaults.headers.Authorization;
-    }
-  }, [api]);
-
-  const persistUser = useCallback((nextUser) => {
-    if (nextUser) {
-      localStorage.setItem('lifeos_user', JSON.stringify(nextUser));
-    } else {
-      localStorage.removeItem('lifeos_user');
-    }
-    setUser(nextUser);
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
   }, []);
+  const api = useMemo(
+    () =>
+      axios.create({
+        baseURL: API,
+        timeout: 15000,
+        headers: token ? { Authorization: "Bearer " + token } : {},
+      }),
+    [token],
+  );
 
-  const clearAuthState = useCallback(() => {
-    localStorage.removeItem('lifeos_token');
-    localStorage.removeItem('lifeos_user');
-    applyTokenToApi(null);
-    setToken(null);
-    setUser(null);
-  }, [applyTokenToApi]);
-
-  // Update axios headers when token changes
-  useEffect(() => {
-    applyTokenToApi(token);
-  }, [token, applyTokenToApi]);
-
-  useEffect(() => {
-    backendStatusRef.current = backendStatus;
-  }, [backendStatus]);
-
-  const warmBackend = useCallback(() => {
-    if (warmupPromiseRef.current) {
-      return warmupPromiseRef.current;
-    }
-
-    if (backendStatusRef.current === 'ready') {
-      return Promise.resolve(true);
-    }
-
-    backendStatusRef.current = 'warming';
-    setBackendStatus('warming');
-
-    const warmupRequest = axios
-      .get(HEALTHCHECK_URL, { timeout: 65000 })
-      .then(() => {
-        backendStatusRef.current = 'ready';
-        setBackendStatus('ready');
-        return true;
-      })
-      .catch(() => {
-        backendStatusRef.current = 'error';
-        setBackendStatus('error');
-        return false;
-      })
-      .finally(() => {
-        warmupPromiseRef.current = null;
-      });
-
-    warmupPromiseRef.current = warmupRequest;
-    return warmupRequest;
-  }, []);
-
-  useEffect(() => {
-    warmBackend();
-  }, [warmBackend]);
-
-  // 401 interceptor — logout on expired/invalid token
-  useEffect(() => {
-    const interceptor = api.interceptors.response.use(
-      (response) => response,
-      (error) => {
-        if (error.response?.status === 401) {
-          clearAuthState();
-        }
-        return Promise.reject(error);
-      }
-    );
-    return () => api.interceptors.response.eject(interceptor);
-  }, [api, clearAuthState]);
-
-  // Proactive token refresh — refresh every 20 hours (token lasts 24h)
   useEffect(() => {
     if (!token) return;
-    const REFRESH_INTERVAL = 20 * 60 * 60 * 1000; // 20 hours
-    const interval = setInterval(async () => {
-      try {
-        const response = await api.post('/auth/refresh');
-        const { access_token, user: userData } = response.data;
-        localStorage.setItem('lifeos_token', access_token);
-        applyTokenToApi(access_token);
-        setToken(access_token);
-        persistUser(userData);
-      } catch {
+    const ctrl = new AbortController();
+    const current = () =>
+      !ctrl.signal.aborted && localStorage.getItem("lifeos_token") === token;
+    const interceptor = api.interceptors.response.use(undefined, (error) => {
+      if (error.response?.status === 401 && current()) {
+        // Expiry stops sync, but preserves the active local workspace.
+        localStorage.removeItem("lifeos_token");
+        setSession({ token: null, user });
       }
-    }, REFRESH_INTERVAL);
-    return () => clearInterval(interval);
-  }, [token, api, applyTokenToApi, persistUser]);
-
-  const fetchUser = useCallback(async () => {
-    if (!token) {
-      setLoading(false);
-      return;
+      return Promise.reject(error);
+    });
+    // Login and refresh already return the profile. Only recover a missing cache.
+    if (!user) {
+      api
+        .get("/auth/me", { signal: ctrl.signal })
+        .then(({ data }) => {
+          if (current())
+            setSession(persist({ access_token: token, user: data }));
+        })
+        .catch(() => {
+          if (current()) setSession({ token: null, user: null });
+        });
     }
+    const timer = setInterval(
+      async () => {
+        if (!current() || !navigator.onLine) return;
+        try {
+          const { data } = await api.post("/auth/refresh", null, {
+            signal: ctrl.signal,
+          });
+          if (current()) setSession(persist(data));
+        } catch {
+          // A connection failure leaves offline access intact.
+        }
+      },
+      20 * 60 * 60 * 1000,
+    );
+    return () => {
+      ctrl.abort();
+      clearInterval(timer);
+      api.interceptors.response.eject(interceptor);
+    };
+  }, [api, token, user]);
 
-    // Let cached user keep the session usable while the backend wakes up.
-    setLoading(false);
-
-    try {
-      const response = await api.get('/auth/me');
-      persistUser(response.data);
-    } catch (error) {
-      if (error.response?.status === 401) {
-        clearAuthState();
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [token, api, persistUser, clearAuthState]);
-
-  useEffect(() => {
-    fetchUser();
-  }, [fetchUser]);
-
-  const login = useCallback(async (email, password) => {
-    const response = await axios.post(`${API}/auth/login`, { email, password });
-    const { access_token, user: userData } = response.data;
-    localStorage.setItem('lifeos_token', access_token);
-    applyTokenToApi(access_token);
-    setToken(access_token);
-    persistUser(userData);
-    return userData;
-  }, [applyTokenToApi, persistUser]);
-
-  const register = useCallback(async (email, password, username) => {
-    const response = await axios.post(`${API}/auth/register`, { email, password, username });
-    const { access_token, user: userData } = response.data;
-    localStorage.setItem('lifeos_token', access_token);
-    applyTokenToApi(access_token);
-    setToken(access_token);
-    persistUser(userData);
-    return userData;
-  }, [applyTokenToApi, persistUser]);
-
-  const logout = useCallback(() => {
-    clearAuthState();
-  }, [clearAuthState]);
-
-  const refreshUser = useCallback(async () => {
-    await fetchUser();
-  }, [fetchUser]);
-
-  const value = {
-    user,
-    token,
-    loading,
-    backendStatus,
-    login,
-    register,
-    logout,
-    refreshUser,
-    warmBackend,
-    api,
-    isAuthenticated: !!token
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-};
+  async function authenticate(action, credentials) {
+    const { data } = await axios.post(API + "/auth/" + action, credentials, {
+      timeout: 30000,
+    });
+    setSession(persist(data));
+  }
+  function logout() {
+    localStorage.removeItem("lifeos_user");
+    localStorage.removeItem("lifeos_token");
+    setSession({ token: null, user: null });
+  }
+  if (token && !user) return <main className="p-10">Opening workspace…</main>;
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        api,
+        logout,
+        isAuthenticated: !!token && !!user,
+        login: (email, password) => authenticate("login", { email, password }),
+        register: (email, password, username) =>
+          authenticate("register", { email, password, username }),
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error("useAuth must be used within an AuthProvider");
   }
   return context;
 };

@@ -4,60 +4,52 @@ import { useLocation } from "react-router-dom";
 const DEFAULT_SEO = {
   author: "LifeOS",
   description:
-    "LifeOS is a gamified productivity workspace for managing tasks, notes, budgets, focus sessions, streaks, and achievements in one place.",
+    "Capture ideas, plan tasks and focus on your device with LifeOS. Start without an account.",
   image: "/image.png",
   imageAlt: "LifeOS productivity workspace preview",
   keywords:
-    "LifeOS, productivity app, task manager, notes app, budget tracker, pomodoro timer, focus timer, habit tracker, streak tracker",
+    "LifeOS, productivity app, task manager, notes app, focus timer, offline notes, local AI",
   robots: "index,follow",
   siteName: "LifeOS",
-  themeColor: "#0f172a",
-  title: "LifeOS | Tasks, Notes, Budget and Focus in One Workspace",
+  title: "LifeOS | Your day, in one place",
   type: "website",
 };
 
 const PRIVATE_ROBOTS = "noindex,nofollow";
 
 const ROUTE_SEO = {
+  ...Object.fromEntries(
+    ["Inbox", "Planner", "Timeline", "Tools", "Settings"].map((name) => [
+      "/" + name.toLowerCase(),
+      { title: name + " | LifeOS", robots: PRIVATE_ROBOTS },
+    ]),
+  ),
   "/": {
+    title: "LifeOS | Your day, in one place",
     description:
-      "Organize tasks, rich notes, budgets, and focus sessions in one gamified productivity platform built to help you stay consistent.",
-    title: "LifeOS | Organize Tasks, Notes, Budget and Focus in One App",
+      "Capture ideas, plan tasks and focus on your device with LifeOS. Start without an account.",
   },
-  "/achievements": {
-    description: "Private achievements and XP progress inside your LifeOS workspace.",
+  "/welcome": {
+    title: "Welcome | LifeOS",
+    description: "Continue on this device or sign in to sync with LifeOS.",
     robots: PRIVATE_ROBOTS,
-    title: "Achievements | LifeOS",
   },
-  "/budget": {
-    description: "Private budget sheets, transaction tracking, and CSV tools inside LifeOS.",
+  "/today": {
+    title: "Today | LifeOS",
     robots: PRIVATE_ROBOTS,
-    title: "Budget | LifeOS",
+    description:
+      "Your daily tasks, focus timer and notes in one local workspace.",
   },
-  "/dashboard": {
-    description: "Private dashboard for your LifeOS productivity workspace.",
+  "/login": {
+    title: "Sign in | LifeOS",
+    description: "Sign in or create your LifeOS account.",
     robots: PRIVATE_ROBOTS,
-    title: "Dashboard | LifeOS",
-  },
-  "/focus": {
-    description: "Private focus timer, session history, and deep work tracking inside LifeOS.",
-    robots: PRIVATE_ROBOTS,
-    title: "Focus Timer | LifeOS",
   },
   "/notes": {
-    description: "Private rich notes workspace with nested pages and media support in LifeOS.",
+    description:
+      "Private rich notes workspace with nested pages and media support in LifeOS.",
     robots: PRIVATE_ROBOTS,
     title: "Notes | LifeOS",
-  },
-  "/settings": {
-    description: "Private profile, account, and activity settings inside LifeOS.",
-    robots: PRIVATE_ROBOTS,
-    title: "Settings | LifeOS",
-  },
-  "/tasks": {
-    description: "Private task lists, priorities, and progress tracking inside LifeOS.",
-    robots: PRIVATE_ROBOTS,
-    title: "Tasks | LifeOS",
   },
 };
 
@@ -112,11 +104,14 @@ const setStructuredData = (documents) => {
 
 const normalizeSiteUrl = (value) => {
   const fallbackOrigin =
-    typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "http://127.0.0.1:3011";
 
   try {
     const url = new URL(value || fallbackOrigin);
-    const pathname = url.pathname === "/" ? "" : url.pathname.replace(/\/+$/, "");
+    const pathname =
+      url.pathname === "/" ? "" : url.pathname.replace(/\/+$/, "");
     return `${url.origin}${pathname}`;
   } catch {
     return fallbackOrigin;
@@ -179,13 +174,17 @@ export const RouteSeo = () => {
 
     document.title = title;
 
-    setMetaContent('meta[name="description"]', "name", "description", description);
+    setMetaContent(
+      'meta[name="description"]',
+      "name",
+      "description",
+      description,
+    );
     setMetaContent('meta[name="keywords"]', "name", "keywords", keywords);
     setMetaContent('meta[name="author"]', "name", "author", DEFAULT_SEO.author);
     setMetaContent('meta[name="robots"]', "name", "robots", robots);
     setMetaContent('meta[name="googlebot"]', "name", "googlebot", robots);
     setMetaContent('meta[name="bingbot"]', "name", "bingbot", robots);
-    setMetaContent('meta[name="theme-color"]', "name", "theme-color", DEFAULT_SEO.themeColor);
     setMetaContent(
       'meta[name="application-name"]',
       "name",
@@ -199,7 +198,12 @@ export const RouteSeo = () => {
       DEFAULT_SEO.siteName,
     );
     setMetaContent('meta[property="og:type"]', "property", "og:type", type);
-    setMetaContent('meta[property="og:locale"]', "property", "og:locale", "en_US");
+    setMetaContent(
+      'meta[property="og:locale"]',
+      "property",
+      "og:locale",
+      "en_US",
+    );
     setMetaContent(
       'meta[property="og:site_name"]',
       "property",
@@ -213,15 +217,55 @@ export const RouteSeo = () => {
       "og:description",
       description,
     );
-    setMetaContent('meta[property="og:url"]', "property", "og:url", canonicalUrl);
+    setMetaContent(
+      'meta[property="og:url"]',
+      "property",
+      "og:url",
+      canonicalUrl,
+    );
     setMetaContent('meta[property="og:image"]', "property", "og:image", image);
-    setMetaContent('meta[property="og:image:alt"]', "property", "og:image:alt", imageAlt);
-    setMetaContent('meta[name="twitter:card"]', "name", "twitter:card", "summary_large_image");
-    setMetaContent('meta[name="twitter:title"]', "name", "twitter:title", title);
-    setMetaContent('meta[name="twitter:description"]', "name", "twitter:description", description);
-    setMetaContent('meta[name="twitter:url"]', "name", "twitter:url", canonicalUrl);
-    setMetaContent('meta[name="twitter:image"]', "name", "twitter:image", image);
-    setMetaContent('meta[name="twitter:image:alt"]', "name", "twitter:image:alt", imageAlt);
+    setMetaContent(
+      'meta[property="og:image:alt"]',
+      "property",
+      "og:image:alt",
+      imageAlt,
+    );
+    setMetaContent(
+      'meta[name="twitter:card"]',
+      "name",
+      "twitter:card",
+      "summary_large_image",
+    );
+    setMetaContent(
+      'meta[name="twitter:title"]',
+      "name",
+      "twitter:title",
+      title,
+    );
+    setMetaContent(
+      'meta[name="twitter:description"]',
+      "name",
+      "twitter:description",
+      description,
+    );
+    setMetaContent(
+      'meta[name="twitter:url"]',
+      "name",
+      "twitter:url",
+      canonicalUrl,
+    );
+    setMetaContent(
+      'meta[name="twitter:image"]',
+      "name",
+      "twitter:image",
+      image,
+    );
+    setMetaContent(
+      'meta[name="twitter:image:alt"]',
+      "name",
+      "twitter:image:alt",
+      imageAlt,
+    );
     setCanonicalLink(canonicalUrl);
     setStructuredData(structuredData);
 

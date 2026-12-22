@@ -1,0 +1,10 @@
+.env*
+frontend/.env*
+frontend/build/
+frontend/node_modules/
+node_modules/
+clipper/
+files/
+*.md
+*.cmd
+**/*.test.*

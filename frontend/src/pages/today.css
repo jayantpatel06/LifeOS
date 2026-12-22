@@ -1,0 +1,464 @@
+.day {
+  background: var(--paper);
+  color: var(--text);
+  min-height: 100dvh;
+  font:
+    14px/1.5 "DM Sans",
+    "Segoe UI",
+    sans-serif;
+  padding-bottom: 48px;
+}
+.day :is(h1, h2) {
+  font-family: inherit;
+  font-weight: 700;
+}
+.day svg:not(.lifeos-mark) {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+  flex: none;
+}
+.day
+  :is(
+    .day-row,
+    .day-actions,
+    .day-logo,
+    a,
+    small,
+    h2,
+    .day-capture,
+    .day-modes,
+    button,
+    li
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.day a,
+.day button {
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.day button {
+  justify-content: center;
+}
+.day .day-mobile-header {
+  display: none;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.day header > .day-row,
+.day main {
+  width: min(1080px, 92%);
+  margin: auto;
+}
+.day header > .day-row {
+  height: 70px;
+}
+.day-row {
+  justify-content: space-between;
+}
+.day-logo {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.day a:hover,
+.day-icon:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.day small {
+  color: var(--soft);
+  font-size: 12px;
+}
+.day-icon {
+  width: 30px;
+  height: 30px;
+  color: var(--soft);
+  border-radius: 7px;
+}
+.day-icon.on {
+  color: var(--accent-ink);
+}
+.day-icon.on svg {
+  fill: var(--action);
+}
+.day-hero {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: var(--hero);
+  border-radius: 22px;
+  margin-top: 30px;
+  padding: 38px 4% 63px;
+}
+.day-hero:before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 30%;
+  background:
+    linear-gradient(90deg, var(--hero) 0%, var(--art-veil) 62%),
+    url("./fuji.svg") center/cover;
+  z-index: -1;
+}
+.day-hero > div {
+  font-size: 13px;
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.day-hero h1 {
+  font-size: clamp(32px, 3.6vw, 48px);
+  letter-spacing: -0.055em;
+  line-height: 1.3;
+  margin: 3px 0 6px;
+}
+.day-hero p {
+  color: var(--secondary-ink);
+}
+.day-capture,
+.day-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  box-shadow: 0 2px 5px rgba(13, 17, 28, 0.03);
+}
+.day .day-capture {
+  width: 93%;
+  margin: -33px auto 28px;
+  position: relative;
+  padding: 14px 16px;
+  gap: 16px;
+  box-shadow: 0 6px 20px rgba(13, 17, 28, 0.08);
+}
+.day-capture textarea {
+  resize: none;
+  outline: none;
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 24px;
+}
+.day-modes {
+  border-radius: 9px;
+  background: var(--subtle);
+  padding: 3px;
+}
+.day .day-modes {
+  gap: 1px;
+}
+.day-modes button {
+  font-size: 12px;
+  color: var(--soft);
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 7px;
+  flex: 1;
+  white-space: nowrap;
+}
+.day-modes button[aria-pressed="true"] {
+  background: var(--highlight);
+  color: var(--tint);
+  box-shadow: 0 1px 4px rgba(13, 17, 28, 0.09);
+  font-weight: 700;
+}
+.day-start {
+  background: var(--action);
+  color: var(--action-ink);
+  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  font-weight: 700;
+}
+.day-start:enabled:hover {
+  background: var(--action-hover);
+}
+.day-start svg {
+  width: 20px;
+  height: 20px;
+}
+.day-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  gap: 22px;
+}
+.day-grid > div {
+  min-width: 0;
+}
+.day-box {
+  padding: 22px 25px;
+  margin-bottom: 19px;
+}
+.day h2 {
+  font-size: 18px;
+  letter-spacing: -0.55px;
+}
+.day h2 svg,
+.day-notes a svg:first-child {
+  color: var(--accent-ink);
+}
+.day ul {
+  margin: 13px 0 0;
+  list-style: none;
+}
+.day li {
+  min-height: 55px;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.day li span {
+  overflow-wrap: anywhere;
+  margin-left: 5px;
+  flex: 1;
+  font-size: 15px;
+}
+.day li .day-actions {
+  gap: 1px;
+}
+.day-check {
+  border: 1.5px solid var(--field-border);
+  border-radius: 6px;
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.day-check:hover {
+  border-color: var(--focus);
+}
+.finished .day-check {
+  background: var(--action);
+  border-color: var(--action);
+  color: var(--action-ink);
+}
+.finished span {
+  text-decoration: line-through;
+  color: var(--soft);
+}
+.day details {
+  margin-top: 15px;
+  color: var(--soft);
+  font-size: 13px;
+}
+.day summary {
+  cursor: pointer;
+}
+.day-empty {
+  padding: 42px 0;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.day-empty > svg {
+  width: 40px;
+  height: 40px;
+  color: var(--tint);
+  border-radius: 50%;
+  padding: 9px;
+  background: var(--highlight);
+  margin-bottom: 7px;
+}
+.day-empty p {
+  font-weight: 600;
+  font-size: 16px;
+}
+.day-clock p {
+  margin: 15px 0 4px;
+  color: var(--soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.day-clock strong {
+  font-size: 44px;
+  letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+.day-clock .day-start {
+  border-radius: 50%;
+  width: 45px;
+  height: 45px;
+}
+.day-clock .day-modes,
+.day-clock progress {
+  margin-top: 16px;
+  width: 100%;
+  accent-color: var(--focus);
+}
+.day-notes > a {
+  padding: 11px 4px;
+  border-top: 1px solid var(--line);
+}
+.day-notes .day-row {
+  margin-bottom: 12px;
+}
+.day-notes a span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.day-notes a svg:last-child {
+  margin-left: auto;
+  color: var(--soft);
+}
+.day-ai {
+  background: linear-gradient(120deg, var(--highlight), var(--surface));
+}
+.day-ai .day-row {
+  margin-bottom: 8px;
+}
+.day-ai button {
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.day-ai p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 12px;
+}
+@media (max-width: 900px) {
+  .day .day-mobile-header {
+    display: block;
+  }
+}
+@media (max-width: 760px) {
+  .day-grid {
+    display: block;
+  }
+  .day header > .day-row {
+    height: 60px;
+  }
+  .day .day-actions {
+    gap: 0;
+  }
+  .day-logo {
+    font-size: 17px;
+  }
+  .day-hero {
+    margin-top: 16px;
+    padding: 24px 16px 88px;
+  }
+  .day-hero:before {
+    inset: 0;
+    background:
+      linear-gradient(
+        180deg,
+        var(--hero) 0%,
+        var(--hero) 44%,
+        var(--art-veil) 85%
+      ),
+      url("./fuji.svg") center bottom/auto 73% no-repeat;
+  }
+  .day .day-capture {
+    width: 96%;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+    margin-bottom: 16px;
+  }
+  .day-capture textarea {
+    flex-basis: 100%;
+    order: -1;
+    padding: 5px;
+    font-size: 16px;
+  }
+  .day-capture .day-start {
+    margin-left: auto;
+  }
+  .day-box {
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .day li span {
+    font-size: 14px;
+  }
+  .day li .day-icon {
+    width: 25px;
+  }
+  .day li .day-icon svg {
+    width: 15px;
+  }
+  .day-empty {
+    padding: 20px 0;
+  }
+}
+
+.day-clock progress {
+  height: 7px;
+  border: 0;
+  appearance: none;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--line);
+}
+.day-clock progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.day-clock progress::-webkit-progress-value {
+  background: var(--focus);
+}
+.day-clock progress::-moz-progress-bar {
+  background: var(--focus);
+}
+.sync-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 7px;
+}
+.sync-control:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.sync-control svg {
+  width: 17px;
+  height: 17px;
+}
+.library .sync-control span {
+  display: none;
+}
+@media (max-width: 900px) {
+  .day .day-mobile-header {
+    display: block;
+  }
+}
+@media (max-width: 760px) {
+  .sync-control span {
+    display: none;
+  }
+}
+
+.day-modes button:hover,
+.day-ai button:enabled:hover,
+.day summary:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.day-modes button[aria-pressed="true"]:hover {
+  background: var(--highlight);
+  box-shadow: inset 0 0 0 1px var(--focus);
+}
+.day-modes button:active,
+.day-icon:active,
+.day a:active,
+.sync-control:active {
+  background: var(--pressed);
+  color: var(--text);
+}
+.day-start:enabled:active,
+.finished .day-check:hover {
+  background: var(--action-pressed);
+  color: var(--action-ink);
+}
+.day .day-icon[aria-label^="Remove"]:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}

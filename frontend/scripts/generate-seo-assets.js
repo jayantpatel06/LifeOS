@@ -4,15 +4,17 @@ const dotenv = require("dotenv");
 
 const appDir = path.resolve(__dirname, "..");
 const publicDir = path.join(appDir, "public");
-const fallbackSiteUrl = "http://localhost:3000";
+const fallbackSiteUrl = "http://127.0.0.1:3011";
 const privatePaths = [
-  "/dashboard",
-  "/tasks",
+  "/welcome",
+  "/today",
+  "/inbox",
   "/notes",
-  "/budget",
-  "/focus",
-  "/achievements",
+  "/planner",
+  "/timeline",
+  "/tools",
   "/settings",
+  "/login",
   "/api",
 ];
 const publicPages = [
