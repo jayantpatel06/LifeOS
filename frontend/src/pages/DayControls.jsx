@@ -1,10 +1,19 @@
 import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { addDays } from "date-fns";
+import { addDays, format, parseISO } from "date-fns";
 import { CalendarPlus, Check, Pencil, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { dateKey } from "./daily";
 import { toolsFor } from "./Organizer";
+
+function shortDate(iso) {
+  if (!iso || typeof iso !== "string") return "";
+  try {
+    return format(parseISO(iso), "MMM d");
+  } catch {
+    return iso;
+  }
+}
 
 export function Icon({ label, icon: Symbol, onClick, active }) {
   return (
@@ -35,7 +44,7 @@ export function TaskListPicker({ lists = [], value = "", onChange }) {
     </select>
   );
 }
-export function TaskRow({ task, quick = false, grouped = false }) {
+export function TaskRow({ task, quick = false, grouped = false, drag = null }) {
   const { day, readDay, save, today, date } = useOutletContext();
   const { patch, remove } = toolsFor(day, save, "tasks");
   const [editing, setEditing] = useState(false);
@@ -80,6 +89,7 @@ export function TaskRow({ task, quick = false, grouped = false }) {
           <input
             autoFocus
             name="entry"
+            autoComplete="off"
             aria-label="Task name"
             defaultValue={task.title}
             required
@@ -99,8 +109,27 @@ export function TaskRow({ task, quick = false, grouped = false }) {
         </form>
       </li>
     );
+  const rowClass = [
+    "task-row",
+    task.done && "finished",
+    drag && "is-draggable",
+    drag?.active && "is-dragging",
+    drag?.indicator === "before" && "drop-before",
+    drag?.indicator === "after" && "drop-after",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <li className={task.done ? "task-row finished" : "task-row"}>
+    <li
+      className={rowClass}
+      draggable={Boolean(drag)}
+      onDragStart={drag?.onDragStart}
+      onDragOver={drag?.onDragOver}
+      onDragLeave={drag?.onDragLeave}
+      onDrop={drag?.onDrop}
+      onDragEnd={drag?.onDragEnd}
+    >
       <button
         className="day-check"
         aria-label={(task.done ? "Reopen " : "Complete ") + task.title}
@@ -108,18 +137,22 @@ export function TaskRow({ task, quick = false, grouped = false }) {
       >
         {task.done && <Check />}
       </button>
-      <span>
-        {task.title}
+      <span className="task-text">
+        <span className="task-title">{task.title}</span>
         {!grouped && task.listId && (
           <small>{day.lists?.find((l) => l.id === task.listId)?.title}</small>
         )}
         {!task.done && task.day < today && (
           <small className="overdue-label">
-            Overdue{!quick && " · " + task.day}
+            Overdue{!quick && " · " + shortDate(task.day)}
           </small>
         )}
         {!quick && (task.done || later) && (
-          <small>{task.done ? "Completed " + task.done : task.day}</small>
+          <small className="task-meta-date">
+            {task.done
+              ? "Completed " + shortDate(task.done)
+              : shortDate(task.day)}
+          </small>
         )}
       </span>
       <div className="day-actions">

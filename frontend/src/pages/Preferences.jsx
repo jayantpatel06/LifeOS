@@ -99,18 +99,20 @@ export function Preferences() {
   return (
     <>
       <section className="day-box">
-        <h2>Appearance</h2>
-        <div className="actions">
-          {["Light", "Dark", "System"].map((t) => (
-            <button
-              key={t}
-              className="soft"
-              aria-pressed={theme === t}
-              onClick={() => changeTheme(t)}
-            >
-              {t}
-            </button>
-          ))}
+        <div className="day-row settings-inline-row">
+          <h2>Appearance</h2>
+          <div className="day-modes settings-theme-tabs" role="group" aria-label="Appearance">
+            {["Light", "Dark", "System"].map((t) => (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={theme === t}
+                onClick={() => changeTheme(t)}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
       <section className="day-box">
@@ -184,12 +186,18 @@ export function Preferences() {
         </form>
       </section>
       <section className="day-box">
-        <h2>Account and cloud sync</h2>
-        <p>
-          {user?.email ||
-            "Your workspace stays on this device unless you enable sync."}
-        </p>
-        <SyncControl showLabel />
+        <div className="day-row settings-inline-row">
+          <div>
+            <h2>Account and cloud sync</h2>
+            <p className="!mb-0">
+              {user?.email ||
+                "Your workspace stays on this device unless you enable sync."}
+            </p>
+          </div>
+          <div className="settings-sync-pill">
+            <SyncControl showLabel />
+          </div>
+        </div>
         {user && (
           <div className="actions mt-3">
             <button

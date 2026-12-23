@@ -84,7 +84,7 @@ export function Projects({ day, readDay, save, today }) {
               f.reset();
           }}
         >
-          <input name="entry" required placeholder="New project" />
+          <input name="entry" required autoComplete="off" placeholder="New project" />
           <button className="primary">
             <Plus />
             Add project
@@ -215,7 +215,7 @@ export function Projects({ day, readDay, save, today }) {
                       }}
                     >
                       <Plus aria-hidden="true" className="project-step-plus" />
-                      <input name="step" placeholder="Add a step…" required />
+                      <input name="step" autoComplete="off" placeholder="Add a step…" required />
                       <button aria-label="Add step" type="submit">
                         Add
                       </button>
@@ -235,6 +235,16 @@ export function Projects({ day, readDay, save, today }) {
       )}
     </section>
   );
+}
+
+export function formatReminderTime(time) {
+  if (!time) return "";
+  const [hStr, mStr] = time.split(":");
+  const h = Number(hStr);
+  if (!Number.isFinite(h)) return time;
+  const suffix = h >= 12 ? "PM" : "AM";
+  const hour12 = h % 12 || 12;
+  return `${hour12}:${mStr || "00"} ${suffix}`;
 }
 
 export function Reminders({ day, readDay, save, today }) {
@@ -274,7 +284,7 @@ export function Reminders({ day, readDay, save, today }) {
             f.reset();
         }}
       >
-        <input name="entry" required placeholder="New reminder" />
+        <input name="entry" required autoComplete="off" placeholder="New reminder" />
         <input
           name="day"
           type="date"
@@ -283,7 +293,10 @@ export function Reminders({ day, readDay, save, today }) {
           required
         />
         <input name="time" type="time" aria-label="Reminder time" required />
-        <button className="primary">Add reminder</button>
+        <button className="primary">
+          <Plus />
+          Add reminder
+        </button>
       </form>
       <Items items={items} onRemove={discard}>
         {(x) => (
@@ -300,7 +313,7 @@ export function Reminders({ day, readDay, save, today }) {
               {x.title}
               <small>
                 {(x.day === today ? "Today" : x.day) +
-                  (x.time ? " · " + x.time : "")}
+                  (x.time ? " · " + formatReminderTime(x.time) : "")}
                 {x.done ? " · Done" : ""}
               </small>
             </span>

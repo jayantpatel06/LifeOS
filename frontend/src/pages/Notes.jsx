@@ -201,7 +201,7 @@ export function Notes() {
     add();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes, params]);
-  const [collapsed, collapse] = useState(false);
+  const [collapsed, collapse] = useState(true);
   const [focus, expand] = useState(false);
   const [past, setPast] = useState([]);
   const [dialog, setDialog] = useState("");
@@ -530,6 +530,9 @@ export function Notes() {
             <div className="library-title-group">
               <h1>{label}</h1>
               <span className="library-count">{visible.length}</span>
+              <div className="library-mobile-sync">
+                <SyncControl />
+              </div>
             </div>
             <label className="find library-find">
               <Search />
@@ -580,7 +583,6 @@ export function Notes() {
                   </DropdownMenuItem>
                 ))}
               </Options>
-              <SyncControl />
               <button
                 type="button"
                 className="new-notebook-btn"
@@ -670,7 +672,6 @@ export function Notes() {
                     <strong>
                       {n.parent_id && <CornerDownRight />}
                       <span>{title(n)}</span>
-                      {n.is_favorite && <Star />}
                     </strong>
                     <p>{previews.current.get(n.id)?.text || "Empty note"}</p>
                     <footer>
@@ -697,19 +698,43 @@ export function Notes() {
                       ))}
                     </footer>
                   </button>
-                  <Action
-                    label={"Delete " + title(n)}
-                    icon={Trash2}
-                    className="entry-delete"
-                    onClick={() => requestDelete(n)}
-                  />
+                  <div className="entry-actions">
+                    <Action
+                      label={
+                        (n.is_favorite ? "Remove favorite " : "Add favorite ") +
+                        title(n)
+                      }
+                      icon={Star}
+                      className={
+                        "entry-fav" + (n.is_favorite ? " is-active" : "")
+                      }
+                      style={
+                        n.is_favorite
+                          ? { fill: "#ffc458", color: "#e9a328" }
+                          : undefined
+                      }
+                      onClick={() =>
+                        change(n.id, { is_favorite: !n.is_favorite })
+                      }
+                    />
+                    <Action
+                      label={"Delete " + title(n)}
+                      icon={Trash2}
+                      className="entry-delete"
+                      onClick={() => requestDelete(n)}
+                    />
+                  </div>
                 </div>
               );
             })}
             {!visible.length && (
               <div className="empty library-empty">
                 <FileText />
-                <span>No notes found</span>
+                <span>
+                  {filter === "All notes" && !query
+                    ? "Start your first note"
+                    : "No matching notes"}
+                </span>
                 <div className="actions">
                   {filter !== "All notes" || query ? (
                     <button type="button" onClick={() => browse("All notes")}>

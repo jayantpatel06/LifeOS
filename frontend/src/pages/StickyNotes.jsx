@@ -5,9 +5,9 @@ import {
   Copy,
   FilePlus2,
   Folder,
+  Pin,
   Plus,
   Search,
-  Star,
   StickyNote,
   Trash2,
   X,
@@ -176,7 +176,10 @@ export default function StickyNotes() {
                 onKeyDown={(e) => onTabKeyDown(e, index)}
               >
                 <TabIcon aria-hidden="true" />
-                <span>{label}</span>
+                <span className="hub-label-full">{label}</span>
+                <span className="hub-label-short">
+                  {id === "sticky" ? "Stickies" : label}
+                </span>
                 <small>{counts[id]}</small>
               </button>
             );
@@ -214,25 +217,9 @@ export default function StickyNotes() {
                 aria-pressed={pinnedOnly}
                 onClick={() => setPinnedOnly((v) => !v)}
               >
-                <Star fill={pinnedOnly ? "currentColor" : "none"} />
+                <Pin fill={pinnedOnly ? "currentColor" : "none"} />
                 Pinned
               </button>
-              <div
-                className="sticky-palette"
-                role="group"
-                aria-label="Default sticky color"
-              >
-                {TINTS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    className={"sticky-swatch tint-" + c}
-                    aria-label={`Use ${c} color`}
-                    aria-pressed={tint === c}
-                    onClick={() => setTint(c)}
-                  />
-                ))}
-              </div>
             </div>
 
             <form className="day-box sticky-composer" onSubmit={addSticky}>
@@ -253,10 +240,28 @@ export default function StickyNotes() {
                   }
                 }}
               />
-              <button className="primary" type="submit" disabled={!draft.trim()}>
-                <Plus />
-                Add sticky
-              </button>
+              <div className="sticky-composer-foot">
+                <div
+                  className="sticky-palette"
+                  role="group"
+                  aria-label="Default sticky color"
+                >
+                  {TINTS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      className={"sticky-swatch tint-" + c}
+                      aria-label={`Use ${c} color`}
+                      aria-pressed={tint === c}
+                      onClick={() => setTint(c)}
+                    />
+                  ))}
+                </div>
+                <button className="primary" type="submit" disabled={!draft.trim()}>
+                  <Plus />
+                  Add sticky
+                </button>
+              </div>
             </form>
 
             {stickies.length ? (
@@ -310,7 +315,7 @@ export default function StickyNotes() {
                           aria-pressed={!!note.star}
                           onClick={() => patch(note, { star: !note.star })}
                         >
-                          <Star fill={note.star ? "currentColor" : "none"} />
+                          <Pin fill={note.star ? "currentColor" : "none"} />
                         </button>
                         <button
                           type="button"

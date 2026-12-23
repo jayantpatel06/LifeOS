@@ -46,9 +46,9 @@
 .notebook aside {
   flex: none;
   border-right: 1px solid var(--line);
-  width: clamp(216px, 17.2vw, 272px);
+  width: clamp(192px, 16vw, 224px);
   background: var(--paper);
-  padding: 0 15px;
+  padding: 0 12px;
 }
 .brand,
 .note-bar,
@@ -186,10 +186,10 @@
   flex: 1;
 }
 .note-bar {
-  min-height: 61px;
+  min-height: 52px;
   border-bottom: 1px solid var(--line);
-  padding: 0 24px;
-  gap: 9px;
+  padding: 0 clamp(14px, 2.5vw, 24px);
+  gap: 8px;
   font-size: 13px;
 }
 .crumb,
@@ -224,10 +224,10 @@
 }
 .cover {
   background: center/cover url("./fuji.svg");
-  height: clamp(156px, 21vh, 270px);
+  height: clamp(132px, 17vh, 210px);
 }
 .sheet article:first-child {
-  padding-top: 22px;
+  padding-top: 16px;
 }
 .veil {
   display: none;
@@ -236,31 +236,31 @@
   box-shadow: 0 12px 42px rgba(13, 17, 28, 0.16);
 }
 .sheet article {
-  width: 92%;
-  max-width: 900px;
-  margin: auto;
-  padding-bottom: 56px;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 12px clamp(16px, 2.5vw, 32px) 56px;
 }
 .emblem {
   position: relative;
-  font-size: 58px;
-  line-height: 74px;
-  margin: -42px 0 8px;
+  font-size: 48px;
+  line-height: 58px;
+  margin: -42px 0 6px;
   filter: drop-shadow(0 2px 2px rgba(13, 17, 28, 0.2));
 }
 .page-name {
-  font-size: clamp(30px, 2.8vw, 47px);
-  letter-spacing: -0.045em;
+  font-size: clamp(26px, 2.4vw, 38px);
+  letter-spacing: -0.025em;
   font-weight: 700;
   width: 100%;
   outline: none;
-  line-height: 1.28;
+  line-height: 1.2;
 }
 .metadata {
-  gap: 9px;
+  gap: 6px 9px;
   color: var(--soft);
   font-size: 13px;
-  margin: 13px 0 22px;
+  margin: 6px 0 12px;
   flex-wrap: wrap;
 }
 .metadata em {
@@ -290,14 +290,21 @@
 }
 .writing-tools {
   border-block: 1px solid var(--line);
-  padding: 6px 0;
-  gap: 2px;
+  padding: 4px 2px;
+  gap: 1px;
   flex-wrap: wrap;
   overflow: visible;
-  margin-bottom: 10px;
+  margin-bottom: 0;
+}
+.writing-tools .h-8.w-8 {
+  width: 30px;
+  height: 30px;
+}
+.writing-tools .mx-1 {
+  margin-inline: 2px;
 }
 .editor-toolbar-wrap {
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 .editor-context-bar {
   display: flex;
@@ -605,8 +612,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 24px;
-  padding-top: 12px;
+  margin-top: 16px;
+  padding-top: 10px;
   border-top: 1px solid var(--line);
   font-size: 12px;
   color: var(--soft);
@@ -651,16 +658,19 @@
 }
 .sheet .tiptap {
   color: var(--text);
-  line-height: 1.75;
+  line-height: 1.65;
   overflow-wrap: anywhere;
-  font-size: 16px;
+  font-size: 15.5px;
+}
+.sheet .tiptap p {
+  margin: 0.35em 0;
 }
 .sheet .tiptap h2 {
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 700;
-  letter-spacing: -0.6px;
+  letter-spacing: -0.02em;
   color: var(--text);
-  margin: 24px 0 10px;
+  margin: 18px 0 6px;
 }
 .sheet .tiptap li::marker {
   color: var(--accent-ink);
@@ -671,10 +681,11 @@
 }
 .sheet .tiptap ul[data-type="taskList"] li {
   display: flex;
-  gap: 11px;
+  gap: 10px;
+  align-items: flex-start;
 }
 .sheet .tiptap li p {
-  margin: 4px 0;
+  margin: 0.1em 0;
 }
 .sheet .tiptap input {
   accent-color: var(--focus);
@@ -753,6 +764,19 @@
   gap: 10px;
   margin-right: auto;
 }
+.library-mobile-sync {
+  display: none;
+  margin-left: auto;
+}
+@media (max-width: 900px) {
+  .library-title-group {
+    width: 100%;
+    margin-right: 0;
+  }
+  .library-mobile-sync {
+    display: inline-flex;
+  }
+}
 .library-title-group h1 {
   font-size: clamp(24px, 2.4vw, 30px);
   font-weight: 700;
@@ -804,6 +828,13 @@
 .view-switch button[aria-pressed="true"] {
   background: var(--highlight);
   color: var(--tint);
+}
+.library-controls > .note-action {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 .new-notebook-btn {
   display: inline-flex;
@@ -884,25 +915,32 @@
   position: relative;
   min-width: 0;
 }
-.notebook .entry-delete {
+.entry-actions {
   position: absolute;
-  top: 9px;
-  right: 9px;
-  width: 36px;
-  height: 36px;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.notebook .entry-fav,
+.notebook .entry-delete {
+  width: 32px;
+  height: 32px;
 }
 .notebook .entry-delete:is(:hover, :focus-visible) {
   color: var(--danger);
   background: var(--danger-soft);
 }
 @media (hover: hover) and (pointer: fine) {
-  .library-entry:not(:hover):not(:focus-within) .entry-delete {
+  .library-entry:not(:hover):not(:focus-within) .entry-delete,
+  .library-entry:not(:hover):not(:focus-within) .entry-fav:not(.is-active) {
     opacity: 0;
     pointer-events: none;
   }
 }
 .entry.grid strong {
-  padding-right: 34px;
+  padding-right: 68px;
 }
 .entry.grid {
   display: flex;
@@ -933,7 +971,7 @@
   grid-template-columns: minmax(180px, 1.3fr) minmax(160px, 2fr) auto;
   align-items: center;
   gap: 14px;
-  padding: 13px 52px 13px 16px;
+  padding: 13px 82px 13px 16px;
   border-radius: 12px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -977,10 +1015,10 @@
 
 /* Tree sidebar (when a note is open) */
 .notebook .note-tree {
-  width: clamp(236px, 20vw, 290px);
+  width: clamp(192px, 16vw, 224px);
   background: var(--paper);
   border-right: 1px solid var(--line);
-  padding: 0 12px 16px;
+  padding: 0 10px 16px;
   display: flex;
   flex-direction: column;
 }
@@ -1000,8 +1038,14 @@
 }
 .tree-scroll {
   flex: 1;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: 4px 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.tree-scroll::-webkit-scrollbar {
+  display: none;
 }
 .tree-section + .tree-section {
   margin-top: 14px;
@@ -1227,7 +1271,8 @@
   }
 }
 @media (max-width: 760px) {
-  .notebook .focus-toggle {
+  .notebook .focus-toggle,
+  .library-find kbd {
     display: none;
   }
   .entry.list {
@@ -1242,7 +1287,11 @@
     background-size: cover;
   }
   .sheet article {
-    width: 90%;
+    width: 100%;
+    padding: 12px 14px 48px;
+  }
+  .sheet article:first-child {
+    padding-top: 14px;
   }
   .sheet .tiptap {
     font-size: 15px;

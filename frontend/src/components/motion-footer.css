@@ -55,7 +55,8 @@
 .mf-watermark {
   position: absolute;
   left: 50%;
-  bottom: 18px;
+  bottom: 58px;
+  opacity: 0.52;
   transform: translateX(-50%);
   font-size: clamp(78px, 20.5vw, 280px);
   font-weight: 850;

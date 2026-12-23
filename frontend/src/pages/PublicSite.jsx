@@ -235,7 +235,7 @@ function Preview() {
                 setEnd(end ? 0 : Date.now() + (left || 1500) * 1000);
               }}
             >
-              {end ? <Pause /> : <Play />}
+              {end ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
             </button>
           </div>
         </section>

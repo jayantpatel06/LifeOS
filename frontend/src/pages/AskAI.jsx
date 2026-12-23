@@ -143,13 +143,24 @@ export default function AskAI() {
       <header className="ask-chat-head">
         <div>
           <h1>Ask AI</h1>
-          <p>
-            {mode === "Search"
-              ? "Offline keyword search across your local notes"
-              : external
-                ? `Using ${activeProvider}${activeModel ? ` · ${activeModel}` : ""} (note excerpts are sent to ${activeProvider})`
-                : `Chat with your notes using local ${activeProvider}`}
-          </p>
+          <div className="ask-provider-row">
+            <Link to="/settings" className="ask-provider-pill">
+              <i
+                className={
+                  "ask-status-dot" + (missingKey ? " is-warn" : "")
+                }
+                aria-hidden="true"
+              />
+              {mode === "Search"
+                ? "Offline keyword search"
+                : external
+                  ? `${activeProvider}${activeModel ? ` · ${activeModel}` : ""}`
+                  : `Local ${activeProvider}`}
+            </Link>
+            {external && mode !== "Search" && (
+              <small>Excerpts sent to {activeProvider}</small>
+            )}
+          </div>
         </div>
         <div className="day-actions">
           {missingKey && mode !== "Search" && (
@@ -254,12 +265,11 @@ export default function AskAI() {
           send();
         }}
       >
-        <div className="ask-mode-bar" role="group" aria-label="Assistant mode">
+        <div className="ask-mode-bar day-modes" role="group" aria-label="Assistant mode">
           {MODES.map((m) => (
             <button
               key={m}
               type="button"
-              className="soft"
               aria-pressed={mode === m}
               onClick={() => setMode(m)}
             >

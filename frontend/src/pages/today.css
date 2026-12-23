@@ -242,9 +242,30 @@
   border-color: var(--action);
   color: var(--action-ink);
 }
-.finished span {
+.finished .task-title,
+.finished > span:not(.task-text):not(.habit-row-text) {
   text-decoration: line-through;
   color: var(--soft);
+}
+.finished .task-text small {
+  text-decoration: none;
+}
+.day .task-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-left: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.day .task-text .task-title {
+  margin-left: 0;
+  overflow-wrap: anywhere;
+}
+.day .task-meta-date {
+  color: var(--soft);
+  font-size: 11.5px;
 }
 .day details {
   margin-top: 15px;
@@ -538,8 +559,11 @@
 .day .habit-week button[aria-current] {
   color: var(--accent-ink);
 }
+.habit-week [aria-current] {
+  background: color-mix(in srgb, var(--highlight) 55%, transparent);
+}
 .habit-week [aria-current] b {
-  border: 1px solid var(--focus);
+  border: 1.5px solid var(--focus);
 }
 .habit-week [aria-pressed="true"] b {
   background: var(--action);
@@ -768,15 +792,19 @@
   font-variant-numeric: tabular-nums;
 }
 .project-pct {
-  padding: 1px 7px;
+  flex: none !important;
+  margin-left: auto !important;
+  padding: 2px 8px;
   border-radius: 999px;
   background: var(--subtle);
   color: var(--secondary-ink);
   font-weight: 700;
-  font-size: 11px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
 }
 .project-done-badge {
-  flex: none;
+  flex: none !important;
+  margin-left: auto !important;
   padding: 3px 9px;
   border-radius: 999px;
   background: var(--highlight);
@@ -989,17 +1017,44 @@
   width: 22px;
   height: 22px;
   border-radius: 999px;
-  border: 2px solid var(--line);
+  border: 1.5px solid rgba(13, 17, 28, 0.2);
   flex: none;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+:root[data-theme="Dark"] .sticky-swatch {
+  border-color: rgba(244, 242, 236, 0.28);
 }
 .sticky-swatch[aria-pressed="true"] {
-  border-color: var(--text);
-  transform: scale(1.1);
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--focus);
+  transform: scale(1.06);
 }
 .sticky-composer {
   display: flex;
-  align-items: flex-end;
-  gap: 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.sticky-composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.hub-label-short {
+  display: none;
+}
+@media (max-width: 480px) {
+  .hub-label-full {
+    display: none;
+  }
+  .hub-label-short {
+    display: inline;
+  }
 }
 .sticky-composer textarea {
   flex: 1;
@@ -1081,22 +1136,27 @@
 }
 :root[data-theme="Dark"] .sticky-card {
   color: #f4f2ec;
-  border-color: rgba(244, 242, 236, 0.12);
+  border-color: rgba(244, 242, 236, 0.18);
 }
 :root[data-theme="Dark"] .sticky-card.tint-butter {
-  background: #3b3216;
+  background: #463914;
+  border-color: rgba(254, 243, 199, 0.26);
 }
 :root[data-theme="Dark"] .sticky-card.tint-lime {
-  background: #263615;
+  background: #273d14;
+  border-color: rgba(217, 249, 157, 0.24);
 }
 :root[data-theme="Dark"] .sticky-card.tint-mint {
-  background: #14332a;
+  background: #143c31;
+  border-color: rgba(167, 243, 208, 0.24);
 }
 :root[data-theme="Dark"] .sticky-card.tint-sky {
-  background: #162e42;
+  background: #163550;
+  border-color: rgba(186, 230, 253, 0.24);
 }
 :root[data-theme="Dark"] .sticky-card.tint-peach {
-  background: #3f2718;
+  background: #472a18;
+  border-color: rgba(254, 215, 170, 0.24);
 }
 /* Ask AI Chat Page */
 .day:has(.ask-chat-page) {
@@ -1248,9 +1308,10 @@
   gap: 8px;
 }
 .ask-mode-bar {
-  display: flex;
+  display: inline-flex;
+  align-self: flex-start;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px;
 }
 .ask-mode-bar button {
   padding: 4px 10px;
@@ -1361,16 +1422,59 @@
 .habit-check {
   cursor: pointer;
 }
-.habit-check input {
-  width: 20px;
-  height: 20px;
+.habit-check input,
+.project-step label input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 19px;
+  height: 19px;
   flex: none;
   cursor: pointer;
-  accent-color: var(--focus);
+  border-radius: 6px;
+  border: 1.5px solid var(--field-border);
+  background: var(--field);
+  display: inline-grid;
+  place-items: center;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.habit-check input:hover,
+.project-step label input[type="checkbox"]:hover {
+  border-color: var(--focus);
+}
+.habit-check input:checked,
+.project-step label input[type="checkbox"]:checked {
+  background: var(--action);
+  border-color: var(--action);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230d111c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
+  background-size: 13px 13px;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 .habit-check:has(:checked) strong {
   color: var(--soft);
-  text-decoration: line-through;
+  text-decoration: none;
+}
+.streak-flame,
+.habit-info small svg {
+  color: #ea580c !important;
+}
+:root[data-theme="Dark"] .streak-flame,
+:root[data-theme="Dark"] .habit-info small svg {
+  color: #fb923c !important;
+}
+.finished .habit-row-text,
+.finished .habit-row-text small {
+  text-decoration: none;
+  color: var(--soft);
+}
+.day .habit-row-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-left: 4px;
+  min-width: 0;
+  flex: 1;
 }
 .day .list-create {
   margin-bottom: 14px;
@@ -1650,9 +1754,9 @@
 .keep-composer-row input {
   flex: 1;
   min-width: 0;
-  border: 0;
+  border: 0 !important;
   outline: none;
-  background: transparent;
+  background: transparent !important;
   padding: 7px 0;
   font-size: 14.5px;
   color: var(--text);
@@ -1760,18 +1864,10 @@
   border-radius: 8px;
 }
 .keep-board {
-  column-count: 3;
-  column-gap: 14px;
-}
-@media (max-width: 960px) {
-  .keep-board {
-    column-count: 2;
-  }
-}
-@media (max-width: 600px) {
-  .keep-board {
-    column-count: 1;
-  }
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 14px;
+  align-items: start;
 }
 .keep-card {
   break-inside: avoid;
@@ -1904,6 +2000,10 @@
   flex-wrap: wrap;
 }
 @media (hover: hover) and (pointer: fine) {
+  .day ul.keep-card-list li.task-row:hover > span,
+  .day ul.keep-card-list li.task-row:focus-within > span {
+    padding-right: 108px;
+  }
   .day ul.keep-card-list li.task-row .day-actions {
     position: absolute;
     top: 4px;
@@ -1929,7 +2029,7 @@
     display: none;
   }
   .day ul.keep-card-list li.task-row:not(:hover):not(:focus-within):has(.day-icon.on) > span {
-    padding-right: 26px;
+    padding-right: 28px;
   }
 }
 @media (max-width: 900px) {
@@ -1966,9 +2066,9 @@
 .keep-inline-add input {
   flex: 1;
   min-width: 0;
-  border: 0;
+  border: 0 !important;
   outline: none;
-  background: transparent;
+  background: transparent !important;
   font-size: 13px;
   color: var(--text);
   padding: 3px 0;
@@ -2047,20 +2147,21 @@
 
 /* Sticky card single randomizer color circle */
 .day .sticky-card-actions .sticky-color-circle {
-  width: 20px;
-  height: 20px;
-  min-width: 20px;
-  min-height: 20px;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
   padding: 0;
   margin-right: auto;
   border-radius: 999px;
-  border: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1.5px rgba(13, 17, 28, 0.25), 0 1px 4px rgba(13, 17, 28, 0.15);
   background: conic-gradient(
-    #fef3c7 0deg 72deg,
-    #ecfccb 72deg 144deg,
-    #d1fae5 144deg 216deg,
-    #e0f2fe 216deg 288deg,
-    #ffedd5 288deg 360deg
+    #facc15 0deg 72deg,
+    #84cc16 72deg 144deg,
+    #10b981 144deg 216deg,
+    #38bdf8 216deg 288deg,
+    #fb923c 288deg 360deg
   );
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
@@ -2085,26 +2186,20 @@
   color: var(--danger);
   margin: 0 0 2px;
 }
-.hero-progress {
-  display: block;
+.hero-track {
   width: min(260px, 100%);
   height: 6px;
   margin-top: 14px;
-  border: 0;
   border-radius: 999px;
   overflow: hidden;
-  appearance: none;
-  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.hero-progress::-webkit-progress-bar {
-  background: color-mix(in srgb, var(--foreground) 12%, transparent);
-}
-.hero-progress::-webkit-progress-value {
-  background: var(--focus);
+.hero-track > span {
+  display: block;
+  height: 100%;
   border-radius: 999px;
-}
-.hero-progress::-moz-progress-bar {
-  background: var(--focus);
+  background: linear-gradient(90deg, var(--focus), var(--action));
+  transition: width 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .project-progress {
   width: 100%;
@@ -2203,3 +2298,263 @@
 }
 
 
+
+/* Semantic accent dots & subtle tints for Tasks cards */
+.keep-card-title h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.keep-accent-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: none;
+  background: var(--focus);
+}
+.keep-card.accent-lime { --card-accent: #75a817; --card-tint: #f5fbe6; }
+.keep-card.accent-sky { --card-accent: #2563eb; --card-tint: #eff6ff; }
+.keep-card.accent-amber { --card-accent: #d97706; --card-tint: #fffbeb; }
+.keep-card.accent-mint { --card-accent: #059669; --card-tint: #ecfdf5; }
+.keep-card.accent-rose { --card-accent: #e11d48; --card-tint: #fff1f2; }
+.keep-card.accent-violet { --card-accent: #7c3aed; --card-tint: #f5f3ff; }
+.keep-card[class*="accent-"] .keep-accent-dot { background: var(--card-accent); }
+.task-matrix .keep-card[class*="accent-"],
+.task-kanban .keep-card[class*="accent-"] {
+  background: linear-gradient(180deg, var(--card-tint) 0%, var(--surface) 64px);
+}
+:root[data-theme="Dark"] .keep-card.accent-lime { --card-tint: rgba(163, 230, 53, 0.08); }
+:root[data-theme="Dark"] .keep-card.accent-sky { --card-tint: rgba(56, 189, 248, 0.08); }
+:root[data-theme="Dark"] .keep-card.accent-amber { --card-tint: rgba(251, 191, 36, 0.08); }
+:root[data-theme="Dark"] .keep-card.accent-mint { --card-tint: rgba(52, 211, 153, 0.08); }
+:root[data-theme="Dark"] .keep-card.accent-rose { --card-tint: rgba(251, 113, 133, 0.09); }
+:root[data-theme="Dark"] .keep-card.accent-violet { --card-tint: rgba(167, 139, 250, 0.08); }
+
+/* Ask AI provider pill, balanced starters & segmented modes */
+.ask-provider-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.ask-provider-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--secondary-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ask-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #10b981;
+  flex: none;
+}
+.ask-status-dot.is-warn {
+  background: #f59e0b;
+}
+.ask-starters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: min(640px, 100%);
+}
+.ask-starter {
+  padding: 12px 14px;
+  border-radius: 14px;
+  text-align: left;
+  line-height: 1.4;
+}
+@media (max-width: 640px) {
+  .ask-starters {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Planner tinted icon badges & tighter week strip */
+.section-page .week {
+  margin: 12px 0 14px;
+}
+.week button {
+  padding: 8px 0;
+}
+.record-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-grid;
+  place-items: center;
+  flex: none !important;
+  margin-left: 0 !important;
+}
+.record-badge svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+.badge-amber {
+  background: #fef3c7;
+  color: #b45309;
+}
+.badge-sky {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+:root[data-theme="Dark"] .badge-amber {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fcd34d;
+}
+:root[data-theme="Dark"] .badge-sky {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+/* Settings inline rows, backup bar & colored summary dots */
+.settings-inline-row {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.settings-inline-row h2 {
+  margin-bottom: 0;
+}
+.settings-sync-pill .sync-control {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 8px 13px;
+}
+.backup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.backup-password {
+  flex: 1 1 250px;
+  min-width: 220px;
+}
+.backup-restore-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 41px;
+  padding: 9px 15px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.summary-cell span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.summary-cell span i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex: none;
+}
+
+/* Reminders form width balance */
+.day .item-form input[type="date"] {
+  flex: 0 0 148px;
+}
+.day .item-form input[type="time"] {
+  flex: 0 0 112px;
+}
+
+.habit-streak-meta {
+  gap: 5px;
+}
+:is(button, a, .day-modes button):focus:not(:focus-visible) {
+  outline: none !important;
+  box-shadow: none;
+}
+
+/* Per-list completed accordion inside Tasks cards */
+.day .keep-card-completed {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.day .keep-card-completed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 6px;
+  margin: 0;
+  border-radius: 8px;
+  list-style: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--soft);
+  cursor: pointer;
+}
+.day .keep-card-completed-head::-webkit-details-marker {
+  display: none;
+}
+.day .keep-card-completed-head > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 0;
+}
+.day .keep-card-completed-head > span::before {
+  content: "▸";
+  font-size: 11px;
+  transition: transform 0.15s ease;
+}
+.day .keep-card-completed[open] .keep-card-completed-head > span::before {
+  transform: rotate(90deg);
+}
+.day .keep-card-completed .keep-card-list {
+  margin-top: 4px;
+}
+.keep-completed-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+/* Drag and drop reordering for Tasks */
+.day ul.keep-card-list li.task-row.is-draggable {
+  cursor: grab;
+}
+.day ul.keep-card-list li.task-row.is-draggable:active {
+  cursor: grabbing;
+}
+.day ul.keep-card-list li.task-row.is-dragging {
+  opacity: 0.4;
+}
+.day ul.keep-card-list li.task-row.drop-before::before,
+.day ul.keep-card-list li.task-row.drop-after::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--focus);
+  pointer-events: none;
+  z-index: 2;
+}
+.day ul.keep-card-list li.task-row.drop-before::before {
+  top: -1px;
+}
+.day ul.keep-card-list li.task-row.drop-after::after {
+  bottom: -1px;
+}
+.keep-card.is-drop-target {
+  border-color: var(--focus) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 26%, transparent), 0 8px 22px rgba(13, 17, 28, 0.08);
+}

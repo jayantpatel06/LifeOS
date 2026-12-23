@@ -198,12 +198,18 @@ export default function Today() {
               : "What would make today a good day?"}
         </p>
         {totalToday > 0 && (
-          <progress
-            className="hero-progress"
+          <div
+            className="hero-track"
+            role="progressbar"
             aria-label="Today's task completion"
-            max={totalToday}
-            value={done.length}
-          />
+            aria-valuenow={done.length}
+            aria-valuemin={0}
+            aria-valuemax={totalToday}
+          >
+            <span
+              style={{ width: `${Math.round((done.length / totalToday) * 100)}%` }}
+            />
+          </div>
         )}
       </section>
       <form className="day-capture" onSubmit={capture}>
@@ -322,9 +328,10 @@ export default function Today() {
                     >
                       {checked && <Check />}
                     </button>
-                    <span>
-                      {h.title}
-                      <small>
+                    <span className="habit-row-text">
+                      <span>{h.title}</span>
+                      <small className="habit-streak-meta">
+                        <Flame className="streak-flame" />
                         {streak}d streak · {days.length} total
                       </small>
                     </span>

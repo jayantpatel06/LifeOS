@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
+import { addDays } from "date-fns";
 import {
   Kanban,
   LayoutGrid,
@@ -14,7 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { TaskRow, Icon, TaskListPicker } from "./DayControls";
-import { groupTasks } from "./daily";
+import { dateKey, groupTasks } from "./daily";
 
 const views = [
   ["list", List, "Lists"],
@@ -25,10 +26,20 @@ const views = [
 function KeepCard({
   title,
   items,
+  completedItems = [],
+  onClearCompleted,
+  onUncheckCompleted,
   description,
+  accent,
   children,
   grouped = false,
   onQuickAdd,
+  cardKey = null,
+  dragState = null,
+  onCardDragOver,
+  onCardDragLeave,
+  onCardDrop,
+  makeRowDrag = null,
 }) {
   const [draft, setDraft] = useState("");
   function handleQuickAdd(e) {
@@ -37,11 +48,27 @@ function KeepCard({
     if (!text || !onQuickAdd) return;
     if (onQuickAdd(text)) setDraft("");
   }
+  const isDropCard =
+    Boolean(dragState?.dragId) &&
+    cardKey !== null &&
+    dragState.hoverCard === cardKey;
   return (
-    <section className="keep-card">
+    <section
+      className={
+        "keep-card" +
+        (accent ? " accent-" + accent : "") +
+        (isDropCard ? " is-drop-target" : "")
+      }
+      onDragOver={onCardDragOver}
+      onDragLeave={onCardDragLeave}
+      onDrop={onCardDrop}
+    >
       <div className="keep-card-head">
         <div className="keep-card-title">
-          <h2>{title}</h2>
+          <h2>
+            {accent && <i className="keep-accent-dot" aria-hidden="true" />}
+            {title}
+          </h2>
           {description && <small>{description}</small>}
         </div>
         <div className="keep-card-actions">
@@ -52,11 +79,18 @@ function KeepCard({
       {items.length ? (
         <ul className="keep-card-list">
           {items.map((task) => (
-            <TaskRow key={task.id} task={task} grouped={grouped} />
+            <TaskRow
+              key={task.id}
+              task={task}
+              grouped={grouped}
+              drag={makeRowDrag ? makeRowDrag(task, cardKey) : null}
+            />
           ))}
         </ul>
       ) : (
-        <small className="keep-card-empty">No items yet.</small>
+        <small className="keep-card-empty">
+          {isDropCard ? "Drop task here" : "No items yet."}
+        </small>
       )}
       {onQuickAdd && (
         <form className="keep-inline-add" onSubmit={handleQuickAdd}>
@@ -64,6 +98,7 @@ function KeepCard({
           <input
             aria-label={`Add item to ${title}`}
             placeholder="List item"
+            autoComplete="off"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
           />
@@ -74,12 +109,52 @@ function KeepCard({
           )}
         </form>
       )}
+      {completedItems.length > 0 && (
+        <details className="keep-card-completed">
+          <summary className="keep-card-completed-head">
+            <span>Completed · {completedItems.length}</span>
+            {(onUncheckCompleted || onClearCompleted) && (
+              <div className="keep-completed-actions">
+                {onUncheckCompleted && (
+                  <button
+                    type="button"
+                    className="keep-inline-submit"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onUncheckCompleted();
+                    }}
+                  >
+                    Uncheck all
+                  </button>
+                )}
+                {onClearCompleted && (
+                  <button
+                    type="button"
+                    className="keep-inline-submit"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onClearCompleted();
+                    }}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            )}
+          </summary>
+          <ul className="keep-card-list">
+            {completedItems.map((task) => (
+              <TaskRow key={task.id} task={task} grouped={grouped} />
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }
 
 export default function Tasks() {
-  const { day, readDay, today, save } = useOutletContext();
+  const { day, readDay, today, date, save } = useOutletContext();
   const [view, setView] = useState(
     () => localStorage.getItem("lifeos.taskView") || "list",
   );
@@ -91,6 +166,10 @@ export default function Tasks() {
   const [due, setDue] = useState(today);
   const [search, setSearch] = useState("");
   const [starredOnly, setStarredOnly] = useState(false);
+  const [dragId, setDragId] = useState(null);
+  const [hoverCard, setHoverCard] = useState(null);
+  const [dropRow, setDropRow] = useState(null);
+  const dragIdRef = useRef(null);
   const composerRef = useRef(null);
 
   useEffect(() => {
@@ -175,10 +254,53 @@ export default function Tasks() {
     }
   }
 
-  function clearCompleted() {
-    const finished = day.tasks.filter((t) => t.done);
+  function uncheckCompleted(listKey = null) {
+    const matchesList = (t) => {
+      if (listKey === null) return true;
+      if (listKey === "")
+        return !t.listId || !lists.some((l) => l.id === t.listId);
+      return t.listId === listKey;
+    };
+    const finished = day.tasks.filter((t) => t.done && matchesList(t));
     if (!finished.length) return;
-    if (save({ tasks: day.tasks.filter((t) => !t.done) })) {
+    const prevDone = new Map(finished.map((t) => [t.id, t.done]));
+    if (
+      save({
+        tasks: day.tasks.map((t) =>
+          prevDone.has(t.id) ? { ...t, done: null } : t,
+        ),
+      })
+    ) {
+      toast(
+        `Reopened ${finished.length} ${finished.length === 1 ? "task" : "tasks"}`,
+        {
+          action: {
+            label: "Undo",
+            onClick: () => {
+              const current = readDay()?.tasks || [];
+              save({
+                tasks: current.map((t) =>
+                  prevDone.has(t.id) ? { ...t, done: prevDone.get(t.id) } : t,
+                ),
+              });
+            },
+          },
+        },
+      );
+    }
+  }
+
+  function clearCompleted(listKey = null) {
+    const matchesList = (t) => {
+      if (listKey === null) return true;
+      if (listKey === "")
+        return !t.listId || !lists.some((l) => l.id === t.listId);
+      return t.listId === listKey;
+    };
+    const finished = day.tasks.filter((t) => t.done && matchesList(t));
+    if (!finished.length) return;
+    const finishedIds = new Set(finished.map((t) => t.id));
+    if (save({ tasks: day.tasks.filter((t) => !finishedIds.has(t.id)) })) {
       toast(
         `Cleared ${finished.length} completed ${finished.length === 1 ? "task" : "tasks"}`,
         {
@@ -237,9 +359,155 @@ export default function Tasks() {
     }
   }
 
+  function clearDragState() {
+    dragIdRef.current = null;
+    setDragId(null);
+    setHoverCard(null);
+    setDropRow(null);
+  }
+
+  function moveTask(
+    sourceId,
+    targetTaskId = null,
+    position = "after",
+    patch = {},
+  ) {
+    if (!sourceId) return;
+    const all = day.tasks || [];
+    const source = all.find((t) => t.id === sourceId);
+    if (!source) return;
+    const updated = { ...source, ...patch };
+    const rest = all.filter((t) => t.id !== sourceId);
+    let next;
+    if (targetTaskId && targetTaskId !== sourceId) {
+      const idx = rest.findIndex((t) => t.id === targetTaskId);
+      if (idx === -1) {
+        next = [...rest, updated];
+      } else {
+        const insertAt = position === "before" ? idx : idx + 1;
+        next = [...rest.slice(0, insertAt), updated, ...rest.slice(insertAt)];
+      }
+    } else {
+      next = [...rest, updated];
+    }
+    const unchanged =
+      next.length === all.length &&
+      next.every(
+        (t, i) =>
+          t.id === all[i].id &&
+          t.listId === all[i].listId &&
+          t.day === all[i].day &&
+          t.done === all[i].done,
+      );
+    if (!unchanged) save({ tasks: next });
+  }
+
+  function patchForDrop(cardKey) {
+    if (view === "list") {
+      return { listId: cardKey || null };
+    }
+    if (view === "kanban") {
+      const source = (day.tasks || []).find((t) => t.id === dragIdRef.current);
+      if (cardKey === "today") {
+        return {
+          done: null,
+          day: source && source.day <= today ? source.day : today,
+        };
+      }
+      if (cardKey === "upcoming") {
+        return {
+          done: null,
+          day:
+            source && source.day > today
+              ? source.day
+              : dateKey(addDays(date, 1)),
+        };
+      }
+      if (cardKey === "completed") {
+        return { done: source?.done || today };
+      }
+    }
+    return {};
+  }
+
+  function cardDropProps(cardKey) {
+    return {
+      cardKey,
+      dragState: { dragId, hoverCard },
+      onCardDragOver: (e) => {
+        if (!dragIdRef.current) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        if (hoverCard !== cardKey) setHoverCard(cardKey);
+        if (dropRow) setDropRow(null);
+      },
+      onCardDragLeave: (e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) {
+          setHoverCard((prev) => (prev === cardKey ? null : prev));
+        }
+      },
+      onCardDrop: (e) => {
+        const sourceId =
+          dragIdRef.current || e.dataTransfer.getData("text/plain");
+        if (!sourceId) return;
+        e.preventDefault();
+        moveTask(sourceId, null, "after", patchForDrop(cardKey));
+        clearDragState();
+      },
+      makeRowDrag: (task, currentCardKey) => ({
+        active: dragId === task.id,
+        indicator: dropRow?.taskId === task.id ? dropRow.position : null,
+        onDragStart: (e) => {
+          dragIdRef.current = task.id;
+          setDragId(task.id);
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", task.id);
+        },
+        onDragOver: (e) => {
+          if (!dragIdRef.current || dragIdRef.current === task.id) return;
+          e.preventDefault();
+          e.stopPropagation();
+          e.dataTransfer.dropEffect = "move";
+          const rect = e.currentTarget.getBoundingClientRect();
+          const position =
+            e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+          if (hoverCard !== currentCardKey) setHoverCard(currentCardKey);
+          if (
+            dropRow?.taskId !== task.id ||
+            dropRow?.position !== position
+          ) {
+            setDropRow({ taskId: task.id, position });
+          }
+        },
+        onDragLeave: (e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) {
+            setDropRow((prev) => (prev?.taskId === task.id ? null : prev));
+          }
+        },
+        onDrop: (e) => {
+          const sourceId =
+            dragIdRef.current || e.dataTransfer.getData("text/plain");
+          if (!sourceId) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const rect = e.currentTarget.getBoundingClientRect();
+          const position =
+            e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+          moveTask(sourceId, task.id, position, patchForDrop(currentCardKey));
+          clearDragState();
+        },
+        onDragEnd: clearDragState,
+      }),
+    };
+  }
+
   const grouped = new Map([["", []], ...lists.map((l) => [l.id, []])]);
-  for (const t of [...open, ...upcoming])
-    (grouped.get(t.listId) || grouped.get("")).push(t);
+  for (const t of filteredTasks) {
+    if (!t.done) (grouped.get(t.listId) || grouped.get("")).push(t);
+  }
+  const groupedDone = new Map([["", []], ...lists.map((l) => [l.id, []])]);
+  for (const t of done)
+    (groupedDone.get(t.listId) || groupedDone.get("")).push(t);
 
   return (
     <main className="section-page tasks-page keep-tasks-page">
@@ -272,6 +540,7 @@ export default function Tasks() {
         <form
           ref={composerRef}
           className={"keep-composer" + (composerOpen ? " is-open" : "")}
+          autoComplete="off"
           onSubmit={add}
           onFocus={() => setComposerOpen(true)}
           onKeyDown={(e) => {
@@ -286,11 +555,12 @@ export default function Tasks() {
               name="entry"
               placeholder="Take a task…"
               aria-label="New task"
+              autoComplete="off"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               required
             />
-            {!composerOpen && (
+            {!composerOpen && view === "list" && (
               <button
                 type="button"
                 className="keep-composer-icon"
@@ -397,6 +667,7 @@ export default function Tasks() {
             autoFocus
             required
             maxLength={80}
+            autoComplete="off"
             aria-label="List name"
             placeholder="New list title…"
             name="entry"
@@ -419,17 +690,27 @@ export default function Tasks() {
         <div className="keep-board">
           <KeepCard
             grouped
+            accent="lime"
             title="My tasks"
             items={grouped.get("")}
+            completedItems={groupedDone.get("")}
+            onUncheckCompleted={() => uncheckCompleted("")}
+            onClearCompleted={() => clearCompleted("")}
             onQuickAdd={(text) => createTask(text, null, today)}
+            {...cardDropProps("")}
           />
-          {lists.map((l) => (
+          {lists.map((l, idx) => (
             <KeepCard
               grouped
               key={l.id}
+              accent={["sky", "amber", "mint", "rose", "violet"][idx % 5]}
               title={l.title}
               items={grouped.get(l.id)}
+              completedItems={groupedDone.get(l.id)}
+              onUncheckCompleted={() => uncheckCompleted(l.id)}
+              onClearCompleted={() => clearCompleted(l.id)}
               onQuickAdd={(text) => createTask(text, l.id, today)}
+              {...cardDropProps(l.id)}
             >
               <Icon
                 icon={Pencil}
@@ -447,21 +728,25 @@ export default function Tasks() {
       ) : view === "matrix" ? (
         <div className="task-matrix">
           <KeepCard
+            accent="rose"
             title="Do first"
             description="Important and due now"
             items={open.filter((t) => t.star)}
           />
           <KeepCard
+            accent="sky"
             title="Schedule"
             description="Important and upcoming"
             items={upcoming.filter((t) => t.star)}
           />
           <KeepCard
+            accent="amber"
             title="Quick tasks"
             description="Other tasks due now"
             items={open.filter((t) => !t.star)}
           />
           <KeepCard
+            accent="mint"
             title="Later"
             description="Other upcoming tasks"
             items={upcoming.filter((t) => !t.star)}
@@ -470,37 +755,70 @@ export default function Tasks() {
       ) : (
         <div className="task-kanban">
           <KeepCard
+            accent="lime"
             title="Today"
             items={open}
             onQuickAdd={(text) => createTask(text, null, today)}
+            {...cardDropProps("today")}
           />
-          <KeepCard title="Upcoming" items={upcoming} />
-          <KeepCard title="Completed" items={done}>
+          <KeepCard
+            accent="sky"
+            title="Upcoming"
+            items={upcoming}
+            {...cardDropProps("upcoming")}
+          />
+          <KeepCard
+            accent="mint"
+            title="Completed"
+            items={done}
+            {...cardDropProps("completed")}
+          >
             {done.length > 0 && (
-              <Icon
-                icon={Trash2}
-                label="Clear completed tasks"
-                onClick={clearCompleted}
-              />
+              <>
+                <button
+                  type="button"
+                  className="keep-inline-submit"
+                  onClick={() => uncheckCompleted()}
+                >
+                  Uncheck all
+                </button>
+                <Icon
+                  icon={Trash2}
+                  label="Clear completed tasks"
+                  onClick={() => clearCompleted()}
+                />
+              </>
             )}
           </KeepCard>
         </div>
       )}
 
-      {view !== "kanban" && done.length > 0 && (
+      {view === "matrix" && done.length > 0 && (
         <details className="keep-completed">
           <summary className="keep-completed-head">
             <span>Completed · {done.length}</span>
-            <button
-              type="button"
-              className="keep-inline-submit"
-              onClick={(e) => {
-                e.preventDefault();
-                clearCompleted();
-              }}
-            >
-              Clear all
-            </button>
+            <div className="keep-completed-actions">
+              <button
+                type="button"
+                className="keep-inline-submit"
+                onClick={(e) => {
+                  e.preventDefault();
+                  uncheckCompleted();
+                }}
+              >
+                Uncheck all
+              </button>
+              <button
+                type="button"
+                className="keep-inline-submit"
+                onClick={(e) => {
+                  e.preventDefault();
+                  clearCompleted();
+                }}
+              >
+                Clear all
+              </button>
+            </div>
           </summary>
           <ul className="keep-card-list">
             {done.map((task) => (

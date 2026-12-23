@@ -3,12 +3,13 @@ import { useMemo, useState } from "react";
 import { addDays, format, parseISO, startOfWeek } from "date-fns";
 import { TaskRow } from "./DayControls";
 import { Link, useOutletContext } from "react-router-dom";
-import { ArrowRight, Bell, ChevronLeft, ChevronRight, Folder } from "lucide-react";
+import { ArrowRight, Bell, ChevronLeft, ChevronRight, Folder, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { storage } from "../contexts/storage";
 import { notesKey, scoped } from "../contexts/sync";
 import { dateKey } from "./daily";
 import { exportLocalData, mergeBackup, unprotect } from "./backup";
+import { formatReminderTime } from "./Organizer";
 
 function Entry({ placeholder, onSave }) {
   const [value, set] = useState("");
@@ -22,12 +23,16 @@ function Entry({ placeholder, onSave }) {
     >
       <input
         required
+        autoComplete="off"
         aria-label={placeholder}
         placeholder={placeholder}
         value={value}
         onChange={(e) => set(e.target.value)}
       />
-      <button className="primary">Add</button>
+      <button className="primary">
+        <Plus />
+        Add
+      </button>
     </form>
   );
 }
@@ -170,7 +175,7 @@ function Planner({ day, save, today }) {
           <div className="day-row">
             <h2>Also on this day</h2>
             <Link to="/sticky-notes?tab=reminders">
-              Open board <ArrowRight />
+              Reminders &amp; projects <ArrowRight />
             </Link>
           </div>
           {dayReminders.map((r) => (
@@ -179,10 +184,12 @@ function Planner({ day, save, today }) {
               key={r.id}
               to="/sticky-notes?tab=reminders"
             >
-              <Bell />
+              <span className="record-badge badge-amber" aria-hidden="true">
+                <Bell />
+              </span>
               <span>{r.title}</span>
               <small>
-                {r.time || "Reminder"}
+                {r.time ? formatReminderTime(r.time) : "Reminder"}
                 {r.done ? " · Done" : ""}
               </small>
             </Link>
@@ -193,7 +200,9 @@ function Planner({ day, save, today }) {
               key={p.id}
               to="/sticky-notes?tab=projects"
             >
-              <Folder />
+              <span className="record-badge badge-sky" aria-hidden="true">
+                <Folder />
+              </span>
               <span>{p.title}</span>
               <small>
                 Project · {(p.steps || []).filter((s) => s.done).length}/
@@ -233,12 +242,13 @@ function WorkspaceSummary({ day, scope }) {
       0,
     );
     return [
-      ["Notes", notesCount],
-      ["Tasks", (day?.tasks || []).filter((t) => !t.done).length],
-      ["Stickies", (day?.stickies || []).length],
-      ["Habits", planner.filter((r) => r.type === "Habit").length],
-      ["Projects", planner.filter((r) => r.type === "Project").length],
-      ["Focus min", focusMin],
+      ["Notes", notesCount, "#75a817"],
+      ["Open tasks", (day?.tasks || []).filter((t) => !t.done).length, "#2563eb"],
+      ["Stickies", (day?.stickies || []).length, "#d97706"],
+      ["Habits", planner.filter((r) => r.type === "Habit").length, "#ea580c"],
+      ["Projects", planner.filter((r) => r.type === "Project").length, "#7c3aed"],
+      ["Reminders", planner.filter((r) => r.type === "Reminder").length, "#0d9488"],
+      ["Focus min", focusMin, "#65a30d"],
     ];
   }, [day, scope]);
 
@@ -246,10 +256,13 @@ function WorkspaceSummary({ day, scope }) {
     <section className="day-box">
       <h2>Workspace overview</h2>
       <div className="summary-grid">
-        {stats.map(([label, value]) => (
+        {stats.map(([label, value, color]) => (
           <div className="summary-cell" key={label}>
             <strong>{value}</strong>
-            <span>{label}</span>
+            <span>
+              <i style={{ background: color }} aria-hidden="true" />
+              {label}
+            </span>
           </div>
         ))}
       </div>
@@ -314,13 +327,13 @@ export default function Sections({ section }) {
               characters for an encrypted export. Enter it again before
               restoring. Restoring adds missing records and skips existing IDs.
             </p>
-            <div className="flex flex-wrap gap-3">
+            <div className="backup-row">
               <input
                 type="password"
                 autoComplete="off"
-                placeholder="Optional backup password"
+                placeholder="Optional backup password (12+ chars)"
                 aria-label="Backup password"
-                className="date-field"
+                className="date-field backup-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -333,7 +346,7 @@ export default function Sections({ section }) {
               >
                 {password ? "Export encrypted" : "Export JSON"}
               </button>
-              <label className="primary">
+              <label className="soft backup-restore-btn">
                 Restore backup
                 <input
                   className="sr-only"
