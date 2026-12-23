@@ -18,6 +18,12 @@ if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
   window.addEventListener("load", () =>
     navigator.serviceWorker
       .register("/service-worker.js")
+      .then((reg) => {
+        reg.update().catch(() => {});
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) reg.update().catch(() => {});
+        });
+      })
       .catch(() => console.warn("Offline cache unavailable")),
   );
 }

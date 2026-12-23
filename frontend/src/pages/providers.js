@@ -110,6 +110,9 @@ export async function generate(p, text, instruction, signal, history = []) {
         })),
         { role: "user", parts: [{ text }] },
       ],
+      generationConfig: {
+        maxOutputTokens: 2048,
+      },
     };
   } else if (p === "Claude") {
     url = "https://api.anthropic.com/v1/messages";
@@ -120,7 +123,7 @@ export async function generate(p, text, instruction, signal, history = []) {
       model,
       system: instruction,
       messages: [...turns, { role: "user", content: text }],
-      max_tokens: 1024,
+      max_tokens: 2048,
     };
   } else if (p === "OpenAI" || p === "LM Studio") {
     if (p === "OpenAI") {
@@ -174,11 +177,28 @@ export async function generate(p, text, instruction, signal, history = []) {
   }
 
   const data = await response.json();
+  const geminiParts = data.candidates?.[0]?.content?.parts;
+  const geminiText = Array.isArray(geminiParts)
+    ? geminiParts
+        .filter((part) => !part?.thought && typeof part?.text === "string")
+        .map((part) => part.text)
+        .join("")
+    : "";
+  const claudeText = Array.isArray(data.content)
+    ? data.content
+        .filter((block) => block?.type === "text" || typeof block?.text === "string")
+        .map((block) => block.text)
+        .join("")
+    : "";
   const answer =
-    data.choices?.[0]?.message?.content ||
-    data.candidates?.[0]?.content?.parts?.[0]?.text ||
-    data.content?.[0]?.text;
+    data.choices?.[0]?.message?.content || geminiText || claudeText;
 
-  if (!answer) throw new Error("Empty response");
+  if (!answer || !answer.trim()) {
+    const blockReason = data.promptFeedback?.blockReason;
+    if (blockReason) {
+      throw new Error(`${p} blocked this request (${blockReason}).`);
+    }
+    throw new Error("Empty response");
+  }
   return { text: answer.trim(), model };
 }

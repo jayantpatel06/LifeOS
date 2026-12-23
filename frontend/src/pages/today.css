@@ -2558,3 +2558,8 @@
   border-color: var(--focus) !important;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 26%, transparent), 0 8px 22px rgba(13, 17, 28, 0.08);
 }
+
+.ask-context-summary {
+  color: var(--soft);
+  font-size: 12px;
+}

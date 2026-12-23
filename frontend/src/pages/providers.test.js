@@ -82,6 +82,26 @@ test("OpenAI, Gemini, and Claude send expected headers and history", async () =>
     const claude = await generate("Claude", "Next?", "Brief");
     expect(claude.text).toBe("Claude reply");
     expect(global.fetch.mock.calls[0][1].headers["x-api-key"]).toBe("cl-key");
+
+    // Gemini 2.5/3.x may emit thought parts before the real answer part.
+    global.fetch = jest.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                { thought: true, text: "Internal reasoning" },
+                { text: "Part one. " },
+                { text: "Part two." },
+              ],
+            },
+          },
+        ],
+      }),
+    });
+    const geminiMulti = await generate("Gemini", "Today?", "Brief");
+    expect(geminiMulti.text).toBe("Part one. Part two.");
   } finally {
     global.fetch = original;
   }
