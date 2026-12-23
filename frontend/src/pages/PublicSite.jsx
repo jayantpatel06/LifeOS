@@ -43,7 +43,7 @@ const PRIVACY_ITEMS = [
   [
     LockKeyhole,
     "End-to-end encrypted",
-    "Your sync password derives a key locally using PBKDF2-SHA256 and encrypts synced records with AES-GCM before upload.",
+    "A separate sync password (never sent to the server) derives an AES-GCM key locally via PBKDF2-SHA256 to encrypt data before upload. Keep it safe — LifeOS cannot recover it.",
   ],
   [
     Layers,
@@ -58,7 +58,7 @@ const PRIVACY_ITEMS = [
   [
     Sparkles,
     "Optional AI",
-    "Use local Ollama on this device for task planning and note summaries, or search locally without any model.",
+    "Use local Ollama or LM Studio, or connect your own OpenAI, Gemini, or Claude key directly from this browser — keys are never sent to LifeOS.",
   ],
   [
     Notebook,
@@ -90,7 +90,7 @@ const GUIDE_STEPS = [
   ],
   [
     "Sync when you’re ready",
-    "Turn on Cloud sync in Today with a separate sync password to keep your encrypted workspace in sync across devices.",
+    "Sign in and turn on Cloud sync with a separate sync password. Your account password logs you in; your sync password encrypts data locally and cannot be recovered.",
   ],
 ];
 

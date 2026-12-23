@@ -15,11 +15,13 @@ LifeOS is an installable, offline-first web app. All eight workspace pages work 
 
 On mobile, open **Menu** for Habits, Planner, Ask AI and Settings. Older sticky notes are copied automatically on the first workspace visit after upgrade. Originals stay in Notes. Task lists sync with Tasks. Sticky Notes has its own sync checkbox.
 
-## Offline use
+## Offline use and encrypted sync
 
 Open the production site once while online and let it finish loading. The service worker caches the app interface, including the workspace routes. Install it from your browser or bookmark `/today`. Use the same site address and browser profile each time. Encrypted records and recovery copies live in IndexedDB. Clearing site data removes local records, so keep a backup.
 
 Editing, search, planning, timers and exports work offline. Account actions, device sync, external AI providers and remote media need a connection. Local AI needs a running model (Ollama or LM Studio) on your device. External AI API keys stay in your browser (`sessionStorage`, or encrypted IndexedDB if you opt in) and are never sent to the LifeOS backend or synced. When you reconnect with the workspace open, enabled sync resumes. If your session expired, sign in again to sync.
+
+Cloud sync uses **two separate passwords** for zero-knowledge privacy: your **account password** authenticates you with the server (`scrypt` hash in MongoDB), while your **sync password** never leaves your browser — it derives an `AES-256-GCM` key locally (`PBKDF2-SHA256`, 600,000 iterations) to encrypt data before upload. Because the server never sees your sync password, LifeOS cannot reset or recover it; store it safely and enter the same password on every device.
 
 ## Deploy on Vercel
 
