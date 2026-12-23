@@ -23,7 +23,7 @@ const registerSchema = loginSchema.extend({
     .string()
     .trim()
     .min(2, "Use at least 2 characters for your name.")
-    .max(30, "Use at most 30 characters for your name."),
+    .max(120, "Use at most 120 characters for your name."),
   password: z.string().min(6, "Use at least 6 characters for your password."),
 });
 
@@ -109,7 +109,7 @@ export function Auth() {
                 <input
                   required
                   name="username"
-                  autoComplete="username"
+                  autoComplete="name"
                   data-testid="register-username-input"
                 />
               </label>

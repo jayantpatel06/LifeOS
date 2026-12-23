@@ -142,6 +142,7 @@
   text-align: left;
   width: 100%;
   padding: 15px 14px;
+  border-radius: 10px;
   border: 1px solid transparent;
   border-bottom-color: var(--line);
 }
@@ -199,8 +200,8 @@
 }
 .crumb {
   max-width: 26%;
-  border-radius: 5px;
-  padding: 3px;
+  border-radius: 8px;
+  padding: 4px 7px;
 }
 .note-bar > svg,
 .metadata svg,
@@ -310,7 +311,7 @@
 }
 .writing-tools button {
   flex: none;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .writing-tools button svg {
   width: 16px;
@@ -332,11 +333,11 @@
   margin-right: 4px;
 }
 .table-controls button {
-  padding: 3px 7px;
+  padding: 3px 8px;
   font-size: 11.5px;
   font-weight: 600;
   color: var(--soft);
-  border-radius: 5px;
+  border-radius: 7px;
 }
 .table-controls button:hover {
   background: var(--highlight);
@@ -423,7 +424,7 @@
 .editor-find-action {
   height: 28px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 7px;
   font-size: 12px;
   font-weight: 600;
   color: var(--secondary-ink);
@@ -690,7 +691,9 @@
 .empty button {
   color: var(--accent-ink);
   font-weight: 600;
-  padding: 8px 0;
+  padding: 6px 8px;
+  margin: 0 -8px;
+  border-radius: 8px;
 }
 .notebook .empty {
   display: flex;
@@ -1379,6 +1382,8 @@
 .account-body > p button {
   font-weight: 600;
   color: var(--accent-ink);
+  border-radius: 6px;
+  padding: 2px 4px;
 }
 
 .notebook :is(

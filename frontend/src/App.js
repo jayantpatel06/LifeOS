@@ -9,6 +9,7 @@ import {
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { AppearanceProvider } from "./contexts/Appearance";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { LifeOSMark } from "./components/LifeOSLogo";
 import { RouteSeo } from "./components/Seo";
 
 import PublicSite from "./pages/PublicSite";
@@ -129,8 +130,14 @@ function App() {
         <ErrorBoundary>
           <Suspense
             fallback={
-              <div className="min-h-screen grid place-items-center">
-                Loading…
+              <div
+                className="min-h-screen grid place-items-center"
+                style={{ background: "var(--paper)", color: "var(--soft)" }}
+              >
+                <div className="flex flex-col items-center gap-3 text-sm font-medium">
+                  <LifeOSMark size={38} />
+                  <span>Loading LifeOS…</span>
+                </div>
               </div>
             }
           >

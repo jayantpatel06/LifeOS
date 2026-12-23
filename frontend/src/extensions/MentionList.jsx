@@ -52,30 +52,39 @@ export const MentionList = forwardRef((props, ref) => {
     }));
 
     return (
-        <div className="bg-popover text-popover-foreground shadow-md rounded-md overflow-hidden max-h-[300px] overflow-y-auto min-w-[200px] p-1">
+        <div
+            className="editor-suggestion-menu"
+            role="listbox"
+            aria-label="Link a note"
+        >
             {props.items.length ? (
                 props.items.map((item, index) => (
                     <button
-                        className={`flex items-center gap-2 w-full px-2 py-1.5 text-sm rounded-sm text-left transition-colors ${index === selectedIndex ? 'bg-accent text-accent-foreground font-medium' : 'hover:bg-[var(--hover)]'
-                            }`}
+                        type="button"
+                        role="option"
+                        aria-selected={index === selectedIndex}
+                        className={
+                            'editor-suggestion-item ' +
+                            (index === selectedIndex ? 'is-selected' : '')
+                        }
                         key={item.id}
                         onClick={() => selectItem(index)}
                     >
                         {item.isNew ? (
-                            <Plus className="w-4 h-4 text-[color:var(--accent-ink)]" />
+                            <Plus className="w-4 h-4 shrink-0 text-[color:var(--accent-ink)]" />
                         ) : (
-                            <FileText className="w-4 h-4 opacity-70" />
+                            <FileText className="w-4 h-4 shrink-0 opacity-70" />
                         )}
-                        <span className="truncate">
-                            {item.isNew ? `Create sub-page: "${item.title}"` : item.title}
+                        <span className="flex-1 truncate">
+                            {item.isNew ? `Create sub-page: "${item.title}"` : item.title || 'Untitled'}
                         </span>
                         {!item.isNew && item.parentTitle && (
-                            <span className="text-xs text-muted-foreground ml-auto shrink-0">in {item.parentTitle}</span>
+                            <span className="text-[11px] opacity-60 ml-auto shrink-0">in {item.parentTitle}</span>
                         )}
                     </button>
                 ))
             ) : (
-                <div className="px-2 py-1.5 text-sm text-muted-foreground">No results</div>
+                <div className="editor-suggestion-empty">No results</div>
             )}
         </div>
     );

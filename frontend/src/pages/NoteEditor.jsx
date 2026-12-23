@@ -721,7 +721,7 @@ export function NoteEditor({ note, notes, change, openNote, createChild }) {
             target: "_blank",
             rel: "noopener noreferrer",
             class:
-              "text-[color:var(--accent-ink)] underline cursor-pointer hover:bg-accent",
+              "text-[color:var(--accent-ink)] underline rounded px-0.5 cursor-pointer hover:bg-accent",
           },
         },
       }),
@@ -1115,6 +1115,7 @@ export function NoteEditor({ note, notes, change, openNote, createChild }) {
               type="button"
               className={cn("editor-find-btn", caseSensitive && "is-active")}
               title="Match case"
+              aria-label="Match case"
               aria-pressed={caseSensitive}
               onClick={() => {
                 const next = !caseSensitive;
@@ -1128,6 +1129,7 @@ export function NoteEditor({ note, notes, change, openNote, createChild }) {
               type="button"
               className="editor-find-btn"
               title="Previous match"
+              aria-label="Previous match"
               disabled={!searchResults.length}
               onClick={() => editor.commands.previousSearchResult()}
             >
@@ -1137,6 +1139,7 @@ export function NoteEditor({ note, notes, change, openNote, createChild }) {
               type="button"
               className="editor-find-btn"
               title="Next match"
+              aria-label="Next match"
               disabled={!searchResults.length}
               onClick={() => editor.commands.nextSearchResult()}
             >
@@ -1146,6 +1149,7 @@ export function NoteEditor({ note, notes, change, openNote, createChild }) {
               type="button"
               className="editor-find-btn"
               title="Close search"
+              aria-label="Close search"
               onClick={closeFind}
             >
               <X className="w-4 h-4" />

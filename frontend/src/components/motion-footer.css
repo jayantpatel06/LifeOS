@@ -45,31 +45,10 @@
 .mf-grid {
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(
-      to right,
-      hsl(var(--foreground) / 0.05) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      hsl(var(--foreground) / 0.05) 1px,
-      transparent 1px
-    );
-  background-size: 60px 60px;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0%,
-    #000 28%,
-    #000 72%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0%,
-    #000 28%,
-    #000 72%,
-    transparent 100%
+  background-image: radial-gradient(
+    circle at 50% 80%,
+    hsl(var(--foreground) / 0.04) 0%,
+    transparent 60%
   );
 }
 
@@ -143,10 +122,7 @@
   line-height: 1.04;
   letter-spacing: -0.055em;
   margin: 0 0 42px;
-  background: linear-gradient(180deg, var(--text) 35%, var(--accent-ink) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--text);
 }
 
 .mf-footer .mf-primary-row,

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
   Kanban,
@@ -7,14 +7,17 @@ import {
   ListPlus,
   Plus,
   Pencil,
+  Search,
+  Star,
   Trash2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { TaskRow, Icon, TaskListPicker } from "./DayControls";
 import { groupTasks } from "./daily";
 
 const views = [
-  ["list", List, "Notes"],
+  ["list", List, "Lists"],
   ["kanban", Kanban, "Kanban"],
   ["matrix", LayoutGrid, "Matrix"],
 ];
@@ -76,17 +79,38 @@ function KeepCard({
 }
 
 export default function Tasks() {
-  const { day, today, save } = useOutletContext();
+  const { day, readDay, today, save } = useOutletContext();
   const [view, setView] = useState(
     () => localStorage.getItem("lifeos.taskView") || "list",
   );
-  const lists = day.lists || [];
+  const lists = useMemo(() => day.lists || [], [day.lists]);
   const [editor, setEditor] = useState(null);
   const [target, setTarget] = useState("");
   const [composerOpen, setComposerOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [due, setDue] = useState(today);
+  const [search, setSearch] = useState("");
+  const [starredOnly, setStarredOnly] = useState(false);
   const composerRef = useRef(null);
+
+  useEffect(() => {
+    if (!composerOpen) return undefined;
+    function onPointerDown(e) {
+      if (
+        composerRef.current &&
+        !composerRef.current.contains(e.target) &&
+        !draft.trim()
+      ) {
+        setComposerOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [composerOpen, draft]);
+
+  useEffect(() => {
+    if (target && !lists.some((l) => l.id === target)) setTarget("");
+  }, [lists, target]);
 
   function saveList(event) {
     event.preventDefault();
@@ -116,12 +140,8 @@ export default function Tasks() {
   }
 
   function removeList(list) {
-    if (
-      !window.confirm(
-        "Remove “" + list.title + "”? Its tasks will move to My tasks.",
-      )
-    )
-      return;
+    const previousTasks = day.tasks.filter((t) => t.listId === list.id);
+    const affectedIds = new Set(previousTasks.map((t) => t.id));
     if (
       save({
         lists: lists.filter((l) => l.id !== list.id),
@@ -131,11 +151,66 @@ export default function Tasks() {
       })
     ) {
       setEditor(null);
-      setTarget("");
+      if (target === list.id) setTarget("");
+      toast(`Removed “${list.title}”`, {
+        description: previousTasks.length
+          ? "Its tasks moved to My tasks."
+          : undefined,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            const current = readDay();
+            if (!current) return;
+            const currentLists = current.lists || [];
+            if (currentLists.some((l) => l.id === list.id)) return;
+            save({
+              lists: [...currentLists, list],
+              tasks: (current.tasks || []).map((t) =>
+                affectedIds.has(t.id) ? { ...t, listId: list.id } : t,
+              ),
+            });
+          },
+        },
+      });
     }
   }
 
-  const { open, upcoming, done } = groupTasks(day.tasks, today);
+  function clearCompleted() {
+    const finished = day.tasks.filter((t) => t.done);
+    if (!finished.length) return;
+    if (save({ tasks: day.tasks.filter((t) => !t.done) })) {
+      toast(
+        `Cleared ${finished.length} completed ${finished.length === 1 ? "task" : "tasks"}`,
+        {
+          action: {
+            label: "Undo",
+            onClick: () => {
+              const current = readDay()?.tasks || [];
+              const existing = new Set(current.map((t) => t.id));
+              save({
+                tasks: [
+                  ...current,
+                  ...finished.filter((t) => !existing.has(t.id)),
+                ],
+              });
+            },
+          },
+        },
+      );
+    }
+  }
+
+  const query = search.trim().toLowerCase();
+  const filteredTasks = day.tasks.filter((t) => {
+    if (starredOnly && !t.star) return false;
+    if (query && !t.title.toLowerCase().includes(query)) return false;
+    return true;
+  });
+
+  const { open, upcoming, done } = groupTasks(filteredTasks, today);
+  const completedToday = day.tasks.filter((task) => task.done === today).length;
+  const totalOpen = day.tasks.filter((t) => !t.done && t.day <= today).length;
+  const totalUpcoming = day.tasks.filter((t) => !t.done && t.day > today).length;
 
   function createTask(title, listId = null, taskDay = today) {
     const clean = title.trim();
@@ -155,8 +230,8 @@ export default function Tasks() {
 
   function add(e) {
     e.preventDefault();
-    const listId = e.currentTarget.elements.listId?.value || target || null;
-    if (createTask(draft, listId, due)) {
+    if (!draft.trim()) return;
+    if (createTask(draft, target || null, due)) {
       setDraft("");
       setComposerOpen(true);
     }
@@ -172,8 +247,8 @@ export default function Tasks() {
         <div>
           <h1>Tasks</h1>
           <p>
-            {open.length} due now · {upcoming.length} upcoming ·{" "}
-            {done.filter((task) => task.done === today).length} completed today
+            {totalOpen} due now · {totalUpcoming} upcoming · {completedToday}{" "}
+            completed today
           </p>
         </div>
         <div className="day-modes" role="group" aria-label="Task view">
@@ -193,87 +268,121 @@ export default function Tasks() {
         </div>
       </div>
 
-      <form
-        ref={composerRef}
-        className={"keep-composer" + (composerOpen ? " is-open" : "")}
-        onSubmit={add}
-        onFocus={() => setComposerOpen(true)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            setComposerOpen(false);
-            e.currentTarget.querySelector("input")?.blur();
-          }
-        }}
-      >
-        <div className="keep-composer-row">
-          <input
-            name="entry"
-            placeholder="Take a task…"
-            aria-label="New task"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            required
-          />
-          {!composerOpen && (
-            <button
-              type="button"
-              className="keep-composer-icon"
-              title="New list"
-              aria-label="New list"
-              onClick={(e) => {
-                e.stopPropagation();
-                setEditor({});
-              }}
-            >
-              <ListPlus />
-            </button>
-          )}
-        </div>
-        {composerOpen && (
-          <div className="keep-composer-foot">
-            <div className="keep-composer-meta">
-              <input
-                type="date"
-                name="due"
-                aria-label="Due date"
-                value={due}
-                onChange={(e) => setDue(e.target.value)}
-                required
-              />
-              <TaskListPicker
-                key={target}
-                lists={lists}
-                value={target}
-              />
+      <div className="tasks-toolbar">
+        <form
+          ref={composerRef}
+          className={"keep-composer" + (composerOpen ? " is-open" : "")}
+          onSubmit={add}
+          onFocus={() => setComposerOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setComposerOpen(false);
+              e.currentTarget.querySelector("input")?.blur();
+            }
+          }}
+        >
+          <div className="keep-composer-row">
+            <input
+              name="entry"
+              placeholder="Take a task…"
+              aria-label="New task"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              required
+            />
+            {!composerOpen && (
               <button
                 type="button"
-                className="keep-chip-btn"
-                onClick={() => setEditor({})}
+                className="keep-composer-icon"
+                title="New list"
+                aria-label="New list"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setEditor({});
+                }}
               >
                 <ListPlus />
-                New list
               </button>
+            )}
+          </div>
+          {composerOpen && (
+            <div className="keep-composer-foot">
+              <div className="keep-composer-meta">
+                <input
+                  type="date"
+                  name="due"
+                  aria-label="Due date"
+                  value={due}
+                  onChange={(e) => setDue(e.target.value)}
+                  required
+                />
+                <TaskListPicker
+                  lists={lists}
+                  value={target}
+                  onChange={setTarget}
+                />
+                <button
+                  type="button"
+                  className="keep-chip-btn"
+                  onClick={() => setEditor({})}
+                >
+                  <ListPlus />
+                  New list
+                </button>
+              </div>
+              <div className="keep-composer-btns">
+                <button
+                  type="button"
+                  className="keep-text-btn"
+                  onClick={() => setComposerOpen(false)}
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  className="primary"
+                  disabled={!draft.trim()}
+                >
+                  <Plus />
+                  Add
+                </button>
+              </div>
             </div>
-            <div className="keep-composer-btns">
+          )}
+        </form>
+
+        <div className="tasks-toolbar-filters">
+          <label className="find tool-search">
+            <Search aria-hidden="true" />
+            <input
+              type="search"
+              placeholder="Filter tasks…"
+              aria-label="Filter tasks"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
               <button
                 type="button"
-                className="keep-text-btn"
-                onClick={() => setComposerOpen(false)}
+                className="tool-clear-btn"
+                aria-label="Clear filter"
+                onClick={() => setSearch("")}
               >
-                Close
+                <X />
               </button>
-              <button
-                type="submit"
-                className="primary"
-                disabled={!draft.trim()}
-              >
-                <Plus />
-                Add
-              </button>
-            </div>
-          </div>
-        )}
-      </form>
+            )}
+          </label>
+          <button
+            type="button"
+            className="soft tool-toggle-btn"
+            aria-pressed={starredOnly}
+            onClick={() => setStarredOnly((v) => !v)}
+          >
+            <Star fill={starredOnly ? "currentColor" : "none"} />
+            Starred
+          </button>
+        </div>
+      </div>
 
       {editor && (
         <form
@@ -366,13 +475,33 @@ export default function Tasks() {
             onQuickAdd={(text) => createTask(text, null, today)}
           />
           <KeepCard title="Upcoming" items={upcoming} />
-          <KeepCard title="Completed" items={done} />
+          <KeepCard title="Completed" items={done}>
+            {done.length > 0 && (
+              <Icon
+                icon={Trash2}
+                label="Clear completed tasks"
+                onClick={clearCompleted}
+              />
+            )}
+          </KeepCard>
         </div>
       )}
 
       {view !== "kanban" && done.length > 0 && (
         <details className="keep-completed">
-          <summary>Completed · {done.length}</summary>
+          <summary className="keep-completed-head">
+            <span>Completed · {done.length}</span>
+            <button
+              type="button"
+              className="keep-inline-submit"
+              onClick={(e) => {
+                e.preventDefault();
+                clearCompleted();
+              }}
+            >
+              Clear all
+            </button>
+          </summary>
           <ul className="keep-card-list">
             {done.map((task) => (
               <TaskRow key={task.id} task={task} />

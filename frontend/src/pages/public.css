@@ -75,13 +75,23 @@
 }
 .site > header nav {
   margin: auto;
-  gap: 36px;
+  gap: 16px;
+}
+.site > header nav a {
+  border-radius: 9px;
+  padding: 7px 12px;
+}
+.site > header nav a:hover {
+  background: var(--hover);
 }
 .site .site-logo {
   font-size: 24px;
   letter-spacing: -1px;
   font-weight: 700;
   color: var(--text);
+  border-radius: 10px;
+  padding: 4px 6px;
+  margin: -4px -6px;
 }
 .site .site-open,
 .site .site-primary {
@@ -120,6 +130,8 @@
 }
 .site .site-menu {
   display: none;
+  border-radius: 9px;
+  padding: 7px;
 }
 .site-hero {
   text-align: center;
@@ -247,10 +259,18 @@
   color: var(--accent-ink);
 }
 .preview-body section > button {
-  width: 100%;
-  padding: 9px 0;
+  width: calc(100% + 16px);
+  padding: 9px 8px;
+  margin: 0 -8px;
+  border-radius: 9px;
   border-top: 1px solid var(--line);
   text-align: left;
+}
+.preview-body section > button:hover {
+  border-top-color: transparent;
+}
+.preview-body section > button:hover + button {
+  border-top-color: transparent;
 }
 .preview-body button span {
   display: inline-grid;
@@ -288,6 +308,12 @@
 }
 .preview-body div button {
   margin-left: auto;
+  border-radius: 999px;
+  padding: 8px;
+}
+.preview-body div button:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 .preview-body div button:last-child {
   border-radius: 50%;
@@ -351,29 +377,10 @@
   width: 64%;
   height: 122px;
   pointer-events: none;
-  background-image:
-    linear-gradient(
-      to right,
-      hsl(var(--foreground) / 0.14) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      hsl(var(--foreground) / 0.14) 1px,
-      transparent 1px
-    );
-  background-size: 20px 20px;
-  -webkit-mask-image: radial-gradient(
+  background-image: radial-gradient(
     ellipse at top right,
-    #000 0%,
-    rgba(0, 0, 0, 0.68) 54%,
-    transparent 90%
-  );
-  mask-image: radial-gradient(
-    ellipse at top right,
-    #000 0%,
-    rgba(0, 0, 0, 0.68) 54%,
-    transparent 90%
+    hsl(var(--primary) / 0.14) 0%,
+    transparent 70%
   );
 }
 .arch-cell > svg {

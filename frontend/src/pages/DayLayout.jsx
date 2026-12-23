@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Outlet, useLocation, useOutletContext } from "react-router-dom";
+import { Link, Outlet, useLocation, useOutletContext } from "react-router-dom";
+import { Timer } from "lucide-react";
 import { LifeOSMark } from "../components/LifeOSLogo";
 import { SyncControl, useDevice } from "../contexts/DeviceSync";
 import { dateKey } from "./daily";
@@ -39,6 +40,16 @@ export default function DayLayout() {
             LifeOS
           </div>
           <div className="day-actions">
+            {workspace.timerLabel && (
+              <Link
+                className="mobile-timer-pill"
+                to="/today"
+                aria-label={`Focus timer ${workspace.timerLabel} remaining`}
+              >
+                <Timer />
+                <span>{workspace.timerLabel}</span>
+              </Link>
+            )}
             {pathname !== "/settings" && <SyncControl />}
           </div>
         </div>

@@ -17,6 +17,7 @@ export function AppearanceProvider({ children }) {
       const dark = theme === "Dark" || (theme === "System" && system.matches);
       const root = document.documentElement;
       root.dataset.theme = dark ? "Dark" : "Light";
+      root.classList.toggle("dark", dark);
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta)
         meta.content = getComputedStyle(root)
@@ -30,7 +31,11 @@ export function AppearanceProvider({ children }) {
     }
   }, [theme]);
   function changeTheme(value) {
-    localStorage.setItem("lifeos.theme", value);
+    try {
+      localStorage.setItem("lifeos.theme", value);
+    } catch {
+      // Ignore storage failures so theme switching still works in memory.
+    }
     setTheme(value);
   }
   return (

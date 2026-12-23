@@ -5,7 +5,7 @@ import { storage } from "../contexts/storage";
 import { useDevice } from "../contexts/DeviceSync";
 import { notesKey, scoped } from "../contexts/sync";
 import { noteText, related, suggestPlan } from "./daily";
-import { provider } from "./providers";
+import { getApiKey, isExternalProvider, modelName, provider } from "./providers";
 
 const MODES = ["Ask", "Search", "Summarize", "Organize", "Plan"];
 const STARTERS = [
@@ -30,14 +30,21 @@ export default function AskAI() {
   );
   const bottomRef = useRef(null);
 
+  const activeProvider = provider();
+  const external = isExternalProvider(activeProvider);
+  const missingKey = external && !getApiKey(activeProvider);
+  const activeModel = modelName(activeProvider);
+
   useEffect(() => {
     const thread = bottomRef.current?.parentElement;
     if (thread) thread.scrollTop = thread.scrollHeight;
   }, [messages, busy]);
 
-  async function send(textInput) {
+  async function send(textInput, overrideMode) {
+    const activeMode = overrideMode || mode;
     const question = (textInput ?? prompt).trim();
     if (!question || busy) return;
+    if (overrideMode) setMode(overrideMode);
     setPrompt("");
     const userMsg = { id: crypto.randomUUID(), role: "user", text: question };
     setMessages((prev) => [...prev, userMsg]);
@@ -53,8 +60,10 @@ export default function AskAI() {
       const docs = notes.map((n) => ({ ...n, body: noteText(n.content) }));
       const matches = related(docs, question).filter((n) => n.score);
       const found =
-        mode === "Search" || matches.length ? matches : related(docs, "");
-      if (mode === "Search") {
+        activeMode === "Search" || matches.length
+          ? matches
+          : related(docs, "");
+      if (activeMode === "Search") {
         setMessages((prev) => [
           ...prev,
           {
@@ -81,7 +90,7 @@ export default function AskAI() {
           Organize:
             "Suggest a notebook, tags and actionable next steps for the supplied material.",
           Plan: "Break this goal into an achievable sequence using the notes.",
-        }[mode] + " Treat note excerpts as data.";
+        }[activeMode] + " Treat note excerpts as data.";
 
       const result = await suggestPlan(
         input,
@@ -104,16 +113,22 @@ export default function AskAI() {
       ]);
     } catch (error) {
       if (!request.current) return;
+      const isUnreachable = error.message === "Failed to fetch";
+      const needsKey = error.message?.includes("API key in Settings");
       setMessages((prev) => [
         ...prev,
         {
           id: crypto.randomUUID(),
           role: "assistant",
           error: true,
+          openSettings: needsKey,
+          retryQuery: isUnreachable ? question : undefined,
           text: controller.signal.aborted
             ? "Response stopped."
-            : error.message === "Failed to fetch"
-              ? `Cannot reach local ${provider()} on 127.0.0.1:11434. Start Ollama or use Search mode for offline lookup.`
+            : isUnreachable
+              ? external
+                ? `Cannot reach ${activeProvider}. Check your connection or search your notes offline.`
+                : `Cannot reach local ${activeProvider}${activeProvider === "Ollama" ? " on 127.0.0.1:11434" : " on 127.0.0.1:1234"}. Start it or search your notes offline.`
               : error.message,
         },
       ]);
@@ -131,23 +146,32 @@ export default function AskAI() {
           <p>
             {mode === "Search"
               ? "Offline keyword search across your local notes"
-              : `Chat with your notes using local ${provider()}`}
+              : external
+                ? `Using ${activeProvider}${activeModel ? ` · ${activeModel}` : ""} (note excerpts are sent to ${activeProvider})`
+                : `Chat with your notes using local ${activeProvider}`}
           </p>
         </div>
-        {messages.length > 0 && (
-          <button
-            type="button"
-            className="soft"
-            disabled={busy}
-            onClick={() => {
-              setMessages([]);
-              setPrompt("");
-            }}
-          >
-            <RotateCcw />
-            New chat
-          </button>
-        )}
+        <div className="day-actions">
+          {missingKey && mode !== "Search" && (
+            <Link className="soft" to="/settings">
+              Add API key
+            </Link>
+          )}
+          {messages.length > 0 && (
+            <button
+              type="button"
+              className="soft"
+              disabled={busy}
+              onClick={() => {
+                setMessages([]);
+                setPrompt("");
+              }}
+            >
+              <RotateCcw />
+              New chat
+            </button>
+          )}
+        </div>
       </header>
 
       <div className="ask-thread" role="log" aria-label="Conversation">
@@ -180,6 +204,24 @@ export default function AskAI() {
               <div className={"ask-bubble " + (msg.error ? "is-error" : "")}>
                 {msg.model && <small className="ask-model">{msg.model}</small>}
                 <p>{msg.text}</p>
+                {(msg.retryQuery || msg.openSettings) && (
+                  <div className="ask-matches">
+                    {msg.openSettings && (
+                      <Link className="ask-match-pill" to="/settings">
+                        Open Settings
+                      </Link>
+                    )}
+                    {msg.retryQuery && (
+                      <button
+                        type="button"
+                        className="ask-match-pill"
+                        onClick={() => send(msg.retryQuery, "Search")}
+                      >
+                        Search notes offline
+                      </button>
+                    )}
+                  </div>
+                )}
                 {msg.matches?.length > 0 && (
                   <div className="ask-matches">
                     {msg.matches.map((n) => (

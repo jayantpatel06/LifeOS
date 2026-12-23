@@ -173,6 +173,7 @@ export default function Today() {
     setText("");
   }
   const row = (task) => <TaskRow key={task.id} task={task} quick />;
+  const totalToday = open.length + done.length;
   const period =
     date.getHours() < 12
       ? "morning"
@@ -196,10 +197,18 @@ export default function Today() {
               ? "All caught up. " + done.length + " completed today."
               : "What would make today a good day?"}
         </p>
+        {totalToday > 0 && (
+          <progress
+            className="hero-progress"
+            aria-label="Today's task completion"
+            max={totalToday}
+            value={done.length}
+          />
+        )}
       </section>
       <form className="day-capture" onSubmit={capture}>
         <div className="day-modes">
-          {["Task", "Note"].map((k) => (
+          {["Task", "Sticky"].map((k) => (
             <button
               key={k}
               type="button"
@@ -243,7 +252,12 @@ export default function Today() {
         <div>
           {reminders.length > 0 && (
             <section className="day-box">
-              <h2>Reminders</h2>
+              <div className="day-row">
+                <h2>Reminders</h2>
+                <Link to="/sticky-notes?tab=reminders">
+                  All reminders <ArrowRight />
+                </Link>
+              </div>
               {reminders.map((r) => (
                 <Link
                   className="record"
@@ -332,7 +346,7 @@ export default function Today() {
           <Clock
             timer={day.timer}
             task={current}
-            count={day.sessions
+            count={(day.sessions || [])
               .filter((s) => s.day === today)
               .reduce((n, s) => n + s.minutes, 0)}
             save={(timer) => save({ timer })}

@@ -20,9 +20,12 @@ export function Icon({ label, icon: Symbol, onClick, active }) {
   );
 }
 
-export function TaskListPicker({ lists = [], value = "" }) {
+export function TaskListPicker({ lists = [], value = "", onChange }) {
+  const selectProps = onChange
+    ? { value: value || "", onChange: (e) => onChange(e.target.value) }
+    : { defaultValue: value || "" };
   return (
-    <select name="listId" aria-label="Task list" defaultValue={value || ""}>
+    <select name="listId" aria-label="Task list" {...selectProps}>
       <option value="">My tasks</option>
       {lists.map((list) => (
         <option key={list.id} value={list.id}>
@@ -111,7 +114,9 @@ export function TaskRow({ task, quick = false, grouped = false }) {
           <small>{day.lists?.find((l) => l.id === task.listId)?.title}</small>
         )}
         {!task.done && task.day < today && (
-          <small>Carried over{!quick && " from " + task.day}</small>
+          <small className="overdue-label">
+            Overdue{!quick && " · " + task.day}
+          </small>
         )}
         {!quick && (task.done || later) && (
           <small>{task.done ? "Completed " + task.done : task.day}</small>

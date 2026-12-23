@@ -4,14 +4,14 @@ LifeOS is an installable, offline-first web app. All eight workspace pages work 
 
 | Page | What you can do |
 | --- | --- |
-| Today (`/today`) | Add tasks for today, pin plain-text stickies, check habits and run a custom focus timer. |
-| Tasks (`/tasks`) | Organize tasks under named lists and switch between list, Kanban and matrix views. |
-| Notes (`/notes`) | Write, search and organize notes. |
-| Sticky Notes (`/sticky-notes`) | Edit, color and pin text on an independent board. |
+| Today (`/today`) | Add tasks for today, capture plain-text stickies, check habits, view reminders and run a custom focus timer (visible across pages while running). |
+| Tasks (`/tasks`) | Organize tasks under named lists, filter by search or starred, clear completed tasks, and switch between Lists, Kanban and Matrix views. |
+| Notes (`/notes`) | Write rich notes with slash commands, checklists, tables, math, code blocks, subpages, `@mentions`, find & replace, outline, Markdown export and version history. |
+| Sticky Notes (`/sticky-notes`) | Search, color, pin, copy or promote quick stickies to Notes, and manage **Projects** (`?tab=projects`) and **Reminders** (`?tab=reminders`). |
 | Habits (`/habits`) | Check off today’s routines and correct the last seven days. |
-| Planner (`/planner`) | Schedule tasks, projects and reminders. |
-| Ask AI (`/ask-ai`) | Chat with a local Ollama model or search notes without a model. Chat history lasts until reload or New chat. |
-| Settings (`/settings`) | Manage preferences, backups and optional encrypted sync. |
+| Planner (`/planner`) | Plan tasks on a week calendar with open item counts, overdue rescheduling, and reminders or projects scheduled for the selected day. |
+| Ask AI (`/ask-ai`) | Chat with local models (Ollama, LM Studio) or your own API key (OpenAI, Gemini, Claude), or search notes offline. Chat history lasts until reload or New chat. |
+| Settings (`/settings`) | Manage appearance (Light / Dark / System), AI provider & API keys, workspace overview, keyboard shortcuts, backups and optional encrypted sync. |
 
 On mobile, open **Menu** for Habits, Planner, Ask AI and Settings. Older sticky notes are copied automatically on the first workspace visit after upgrade. Originals stay in Notes. Task lists sync with Tasks. Sticky Notes has its own sync checkbox.
 
@@ -19,7 +19,7 @@ On mobile, open **Menu** for Habits, Planner, Ask AI and Settings. Older sticky 
 
 Open the production site once while online and let it finish loading. The service worker caches the app interface, including the workspace routes. Install it from your browser or bookmark `/today`. Use the same site address and browser profile each time. Encrypted records and recovery copies live in IndexedDB. Clearing site data removes local records, so keep a backup.
 
-Editing, search, planning, timers and exports work offline. Account actions, device sync and remote media need a connection. Local AI needs a running model on your device. When you reconnect with the workspace open, enabled sync resumes. If your session expired, sign in again to sync.
+Editing, search, planning, timers and exports work offline. Account actions, device sync, external AI providers and remote media need a connection. Local AI needs a running model (Ollama or LM Studio) on your device. External AI API keys stay in your browser (`sessionStorage`, or encrypted IndexedDB if you opt in) and are never sent to the LifeOS backend or synced. When you reconnect with the workspace open, enabled sync resumes. If your session expired, sign in again to sync.
 
 ## Deploy on Vercel
 

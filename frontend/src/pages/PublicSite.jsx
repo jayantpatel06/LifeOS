@@ -74,7 +74,7 @@ const GUIDE_STEPS = [
   ],
   [
     "Capture a thought",
-    "Choose Note and type “Weekend hike”. Press Shift + Enter to add a packing list, then Enter to pin it to Sticky Notes.",
+    "Choose Sticky and type “Weekend hike”. Press Shift + Enter to add a packing list, then Enter to pin it to Sticky Notes.",
   ],
   [
     "Turn it into a plan",

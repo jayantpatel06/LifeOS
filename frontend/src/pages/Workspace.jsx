@@ -17,6 +17,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Timer,
   X,
 } from "lucide-react";
 import { LifeOSMark } from "../components/LifeOSLogo";
@@ -134,6 +135,26 @@ function useDay(scope) {
   return { day, readDay: () => latest.current, save };
 }
 
+function useLiveTimerLabel(end) {
+  const [label, setLabel] = useState("");
+  useEffect(() => {
+    if (!end) {
+      setLabel("");
+      return undefined;
+    }
+    function tick() {
+      const secs = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      setLabel(
+        `${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`,
+      );
+    }
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [end]);
+  return label;
+}
+
 function WorkspaceLayout() {
   const { scope } = useDevice();
   const workspaceDay = useDay(scope);
@@ -141,6 +162,7 @@ function WorkspaceLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const timerLabel = useLiveTimerLabel(workspaceDay.day?.timer?.end);
   const [collapsed, setCollapsed] = useState(() => {
     const saved = localStorage.getItem("lifeos.sidebarCollapsed");
     return saved === null
@@ -222,6 +244,17 @@ function WorkspaceLayout() {
         </nav>
 
         <div className="rail-foot">
+          {timerLabel && (
+            <NavLink
+              className="rail-timer-pill"
+              to="/today"
+              title="Focus timer running — open Today"
+              aria-label={`Focus timer ${timerLabel} remaining`}
+            >
+              <Timer />
+              <span className="rail-label">{timerLabel}</span>
+            </NavLink>
+          )}
           <SyncControl />
           <NavLink
             className="rail-profile"
@@ -270,7 +303,14 @@ function WorkspaceLayout() {
       )}
 
       <div className="workspace-pane">
-        <Outlet context={{ ...workspaceDay, messages, setMessages }} />
+        <Outlet
+          context={{
+            ...workspaceDay,
+            messages,
+            setMessages,
+            timerLabel,
+          }}
+        />
       </div>
     </div>
   );

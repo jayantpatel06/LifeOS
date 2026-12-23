@@ -1,21 +1,20 @@
 import { useEffect, useState } from "react";
 import { parseISO, subDays } from "date-fns";
-import { Trash2, Check, Plus } from "lucide-react";
+import { Trash2, Check, Plus, Folder } from "lucide-react";
 import { toast } from "sonner";
 import { dateKey } from "./daily";
 
-function Items({ items, remove, children }) {
+function Items({ items, onRemove, children }) {
   return (
     <ul>
       {items.map((x) => (
         <li key={x.id}>
           {children(x)}
           <button
+            type="button"
             className="day-icon"
             aria-label={"Remove " + x.title}
-            onClick={() => {
-              if (window.confirm("Remove " + x.title + "?")) remove(x);
-            }}
+            onClick={() => onRemove(x)}
           >
             <Trash2 />
           </button>
@@ -53,126 +52,192 @@ export function habitStreak(days = [], today = dateKey(new Date())) {
   return streak;
 }
 
-export function Projects({ day, save, today }) {
+export function Projects({ day, readDay, save, today }) {
   const { rows, add, remove, patch } = toolsFor(day, save, "planner");
   const items = rows.filter((r) => r.type === "Project");
+  function discard(project) {
+    if (remove(project))
+      toast("Project removed", {
+        action: {
+          label: "Undo",
+          onClick: () => {
+            const planner = (readDay ? readDay() : day)?.planner || [];
+            if (!planner.some((p) => p.id === project.id))
+              save({ planner: [project, ...planner] });
+          },
+        },
+      });
+  }
   return (
-    <section className="day-box">
-      <p>Keep multi-step checklists organized by project.</p>
-      <form
-        className="item-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = e.currentTarget;
-          const title = f.elements.entry.value.trim();
-          if (title && add({ type: "Project", title, day: today, time: "" }))
-            f.reset();
-        }}
-      >
-        <input name="entry" required placeholder="New project" />
-        <button className="primary">Add project</button>
-      </form>
-      <ul className="project-list">
-        {items.map((x) => {
-          const steps = x.steps || [];
-          const doneSteps = steps.filter((t) => t.done).length;
-          return (
-            <li key={x.id} className="project-row">
-              <div className="project-row-head">
-                <button
-                  aria-label={"Check " + x.title}
-                  aria-pressed={!!x.done}
-                  className="day-check"
-                  onClick={() => patch(x, { done: !x.done })}
-                >
-                  {x.done && <Check />}
-                </button>
-                <span className={x.done ? "project-title done" : "project-title"}>
-                  {x.title}
-                </span>
-                <button
-                  className="day-icon"
-                  aria-label={"Remove " + x.title}
-                  onClick={() => {
-                    if (window.confirm("Remove " + x.title + "?")) remove(x);
-                  }}
-                >
-                  <Trash2 />
-                </button>
-              </div>
-              <details className="project-accordion" open={!x.done}>
-                <summary className="project-acc-head">
-                  <span>Checklist</span>
-                  <small className="project-acc-count">
-                    {doneSteps}/{steps.length}
-                  </small>
-                </summary>
-                <div className="project-acc-body">
-                  {steps.map((t, i) => (
-                    <div
-                      className={"project-step" + (t.done ? " is-done" : "")}
-                      key={i}
+    <section className="projects-wrap">
+      <div className="day-box projects-composer">
+        <p className="projects-lead">
+          Break larger goals into focused checklists and track progress at a glance.
+        </p>
+        <form
+          className="item-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = e.currentTarget;
+            const title = f.elements.entry.value.trim();
+            if (title && add({ type: "Project", title, day: today, time: "" }))
+              f.reset();
+          }}
+        >
+          <input name="entry" required placeholder="New project" />
+          <button className="primary">
+            <Plus />
+            Add project
+          </button>
+        </form>
+      </div>
+      {items.length ? (
+        <ul className="project-list">
+          {items.map((x) => {
+            const steps = x.steps || [];
+            const doneSteps = steps.filter((t) => t.done).length;
+            const pct = steps.length
+              ? Math.round((doneSteps / steps.length) * 100)
+              : x.done
+                ? 100
+                : 0;
+            return (
+              <li
+                key={x.id}
+                className={"project-card" + (x.done ? " is-complete" : "")}
+              >
+                <div className="project-card-head">
+                  <button
+                    type="button"
+                    aria-label={"Check " + x.title}
+                    aria-pressed={!!x.done}
+                    className={"day-check project-check" + (x.done ? " is-done" : "")}
+                    onClick={() => patch(x, { done: !x.done })}
+                  >
+                    {x.done && <Check />}
+                  </button>
+                  <div className="project-heading">
+                    <span
+                      className={x.done ? "project-title done" : "project-title"}
                     >
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={t.done}
-                          onChange={() =>
+                      {x.title}
+                    </span>
+                    {!x.done && steps.length === 0 && (
+                      <div className="project-meta">
+                        <span>No steps yet</span>
+                      </div>
+                    )}
+                  </div>
+                  {x.done ? (
+                    <span className="project-done-badge">Done</span>
+                  ) : (
+                    steps.length > 0 && (
+                      <span className="project-pct">{pct}%</span>
+                    )
+                  )}
+                  <button
+                    type="button"
+                    className="day-icon project-remove"
+                    aria-label={"Remove " + x.title}
+                    onClick={() => discard(x)}
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+
+                {steps.length > 0 && (
+                  <div
+                    className="project-track"
+                    role="progressbar"
+                    aria-label={`${x.title} progress`}
+                    aria-valuenow={pct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <span style={{ width: `${pct}%` }} />
+                  </div>
+                )}
+
+                <details className="project-checklist" open={!x.done}>
+                  <summary className="project-checklist-toggle">
+                    <span>Checklist</span>
+                    <small>
+                      {doneSteps}/{steps.length}
+                    </small>
+                  </summary>
+                  <div className="project-checklist-body">
+                    {steps.map((t, i) => (
+                      <div
+                        className={"project-step" + (t.done ? " is-done" : "")}
+                        key={i}
+                      >
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={t.done}
+                            onChange={() =>
+                              patch(x, {
+                                steps: steps.map((s, j) =>
+                                  i === j ? { ...s, done: !s.done } : s,
+                                ),
+                              })
+                            }
+                          />
+                          <span>{t.title}</span>
+                        </label>
+                        <button
+                          type="button"
+                          className="project-step-del"
+                          aria-label={"Remove step " + t.title}
+                          onClick={() =>
                             patch(x, {
-                              steps: steps.map((s, j) =>
-                                i === j ? { ...s, done: !s.done } : s,
-                              ),
+                              steps: steps.filter((_, j) => j !== i),
                             })
                           }
-                        />
-                        <span>{t.title}</span>
-                      </label>
-                      <button
-                        type="button"
-                        className="project-step-del"
-                        aria-label={"Remove step " + t.title}
-                        onClick={() =>
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                    <form
+                      className="project-step-form"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const field = e.currentTarget.elements.step;
+                        if (field.value.trim())
                           patch(x, {
-                            steps: steps.filter((_, j) => j !== i),
-                          })
-                        }
-                      >
-                        ×
+                            steps: [
+                              ...steps,
+                              { title: field.value.trim(), done: false },
+                            ],
+                          });
+                        field.value = "";
+                      }}
+                    >
+                      <Plus aria-hidden="true" className="project-step-plus" />
+                      <input name="step" placeholder="Add a step…" required />
+                      <button aria-label="Add step" type="submit">
+                        Add
                       </button>
-                    </div>
-                  ))}
-                  <form
-                    className="project-step-form"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const field = e.currentTarget.elements.step;
-                      if (field.value.trim())
-                        patch(x, {
-                          steps: [
-                            ...steps,
-                            { title: field.value.trim(), done: false },
-                          ],
-                        });
-                      field.value = "";
-                    }}
-                  >
-                    <input name="step" placeholder="Add a step…" required />
-                    <button aria-label="Add step" type="submit">
-                      <Plus />
-                    </button>
-                  </form>
-                </div>
-              </details>
-            </li>
-          );
-        })}
-      </ul>
-      {!items.length && <p className="mt-3">No projects yet.</p>}
+                    </form>
+                  </div>
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <section className="day-box day-empty">
+          <Folder />
+          <h2>No projects yet</h2>
+          <p>Add a project above to organize multi-step checklists.</p>
+        </section>
+      )}
     </section>
   );
 }
 
-export function Reminders({ day, save, today }) {
+export function Reminders({ day, readDay, save, today }) {
   const { rows, add, remove, patch } = toolsFor(day, save, "planner");
   const items = rows
     .filter((r) => r.type === "Reminder")
@@ -181,6 +246,19 @@ export function Reminders({ day, save, today }) {
         `${b.day || ""} ${b.time || ""}`,
       ),
     );
+  function discard(reminder) {
+    if (remove(reminder))
+      toast("Reminder removed", {
+        action: {
+          label: "Undo",
+          onClick: () => {
+            const planner = (readDay ? readDay() : day)?.planner || [];
+            if (!planner.some((r) => r.id === reminder.id))
+              save({ planner: [reminder, ...planner] });
+          },
+        },
+      });
+  }
   return (
     <section className="day-box">
       <p>Alerts appear while LifeOS is open on the scheduled day and time.</p>
@@ -207,7 +285,7 @@ export function Reminders({ day, save, today }) {
         <input name="time" type="time" aria-label="Reminder time" required />
         <button className="primary">Add reminder</button>
       </form>
-      <Items items={items} remove={remove}>
+      <Items items={items} onRemove={discard}>
         {(x) => (
           <>
             <button

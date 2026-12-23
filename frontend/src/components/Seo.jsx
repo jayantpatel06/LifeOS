@@ -11,6 +11,8 @@ const ROUTE_SEO = {
       ["Tasks", "/tasks"],
       ["Notes", "/notes"],
       ["Sticky Notes", "/sticky-notes"],
+      ["Projects", "/projects"],
+      ["Reminders", "/reminders"],
       ["Habits", "/habits"],
       ["Planner", "/planner"],
       ["Ask AI", "/ask-ai"],
@@ -31,7 +33,7 @@ export const RouteSeo = () => {
   useEffect(() => {
     const seo = ROUTE_SEO[pathname] || {
       title: DEFAULT_TITLE,
-      robots: "index,follow",
+      robots: PRIVATE_ROBOTS,
     };
     document.title = seo.title;
     let tag = document.head.querySelector('meta[name="robots"]');

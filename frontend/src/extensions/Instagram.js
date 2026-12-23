@@ -67,7 +67,6 @@ const Instagram = Node.create({
           width: this.options.width,
           height: this.options.height,
           frameborder: "0",
-          scrolling: "no",
           loading: "lazy",
           title: isReel ? "Instagram reel" : "Instagram post",
           referrerpolicy: "strict-origin-when-cross-origin",
@@ -94,7 +93,6 @@ const Instagram = Node.create({
       iframe.width = String(this.options.width);
       iframe.height = String(this.options.height);
       iframe.frameBorder = "0";
-      iframe.scrolling = "no";
       iframe.loading = "lazy";
       iframe.title = isReel ? "Instagram reel" : "Instagram post";
       iframe.referrerPolicy = "strict-origin-when-cross-origin";

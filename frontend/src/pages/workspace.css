@@ -218,9 +218,17 @@
   cursor: pointer;
 }
 .section-page .record {
-  padding: 14px 0;
+  padding: 12px 8px;
+  margin: 0 -8px;
+  border-radius: 10px;
   border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
+}
+.section-page .record:hover {
+  border-top-color: transparent;
+}
+.section-page .record:hover + .record {
+  border-top-color: transparent;
 }
 .section-page .record span {
   flex: 1;
@@ -522,8 +530,14 @@
 .welcome small {
   color: var(--secondary-ink);
 }
+.welcome footer a {
+  border-radius: 8px;
+  padding: 4px 8px;
+  margin: -4px -8px;
+}
 .welcome footer a:hover {
   color: var(--accent-ink);
+  background: var(--hover);
 }
 .welcome small {
   display: block;
@@ -584,7 +598,8 @@
 .day .record {
   display: flex;
   gap: 8px;
-  padding-block: 9px;
+  padding: 9px 8px;
+  border-radius: 10px;
 }
 .day li .day-check {
   flex: none;
@@ -661,8 +676,8 @@
 .day .day-row > button:not([class]),
 .day .item-form button:not([class]),
 .note-popup button:not([class]) {
-  padding: 6px 9px;
-  border-radius: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
   color: var(--accent-ink);
 }
 .day .day-row > button:not([class]):hover,
@@ -716,4 +731,39 @@
   --accent-ink: #bedf94;
   --tint: #c7e5a2;
   --focus: #b4da78;
+}
+
+/* Rail live timer */
+.rail-timer-pill,
+.mobile-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 10px;
+  background: var(--highlight);
+  color: var(--tint);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rail-timer-pill {
+  padding: 8px 11px;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+.rail[data-collapsed="true"] .rail-timer-pill {
+  justify-content: center;
+  gap: 0;
+  padding-inline: 0;
+}
+.rail[data-collapsed="true"] .rail-timer-pill .rail-label {
+  width: 0;
+  display: none;
+}
+.mobile-timer-pill {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.mobile-timer-pill svg {
+  width: 14px;
+  height: 14px;
 }
